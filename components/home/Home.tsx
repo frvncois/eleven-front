@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import home from "@/data/home.json";
 import { logoSound, sound } from "@/lib/sound";
@@ -40,6 +40,10 @@ export function Home() {
     true,
   );
 
+  // The reel plays on its own; a click on it pauses it and another resumes, the Longform player's gesture
+  // (cursor tag "pause" / "play", components/mixers/Player). Not while the gate is up.
+  const [paused, setPaused] = useState(false);
+
   // The gate always starts silent, even if sound was on earlier in the visit:
   // the visitor turns it on here, deliberately.
   useEffect(() => {
@@ -50,10 +54,20 @@ export function Home() {
     <main className="relative h-(--vh) min-h-[700px] overflow-hidden bg-ink phone:min-h-0">
       {/* Phone: Eleven's own 9:16 cut, so nothing is cropped away. */}
       {phone ? (
-        <HomeReel key="phone" src={home.reel.phone.src} poster={home.reel.phone.poster} />
+        <HomeReel key="phone" src={home.reel.phone.src} poster={home.reel.phone.poster} paused={paused} />
       ) : (
-        <HomeReel key="desktop" src={home.reel.src} poster={home.reel.poster} />
+        <HomeReel key="desktop" src={home.reel.src} poster={home.reel.poster} paused={paused} />
       )}
+
+      {/* Click the reel to pause / play, as in the Longform player. Under the nav, the floss and the gate. */}
+      <button
+        type="button"
+        aria-label={paused ? ui.player.play : ui.player.pause}
+        data-cursor={gate ? undefined : paused ? ui.cursors.play : "pause"}
+        onClick={() => setPaused((p) => !p)}
+        disabled={gate}
+        className="absolute inset-0 cursor-default disabled:pointer-events-none"
+      />
 
       <AnimatePresence>
         {!gate && (

@@ -9,9 +9,10 @@ import { sound } from "@/lib/sound";
  * Audio (sound.registerMedia), and a media element fetched without CORS plays silent once routed. The Strapi media
  * host answers every origin with Access-Control-Allow-Origin: *, so the CORS fetch succeeds.
  * It plays under the gate (a band of it shows below the panel) and keeps playing as the gate swings away: no
- * restart, so opening the gate reads as one continuous shot.
+ * restart, so opening the gate reads as one continuous shot. `paused`: the visitor's pause (Home's click on the reel,
+ * the Longform player's gesture); it otherwise loops forever.
  */
-export function HomeReel({ src, poster }: { src: string; poster: string }) {
+export function HomeReel({ src, poster, paused = false }: { src: string; poster: string; paused?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -22,6 +23,12 @@ export function HomeReel({ src, poster }: { src: string; poster: string }) {
     el.play().catch(() => {});
     return off;
   }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (paused) el.pause();
+    else el.play().catch(() => {});
+  }, [paused]);
   return (
     <video
       ref={ref}
