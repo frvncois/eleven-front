@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SoundToggle } from "./SoundToggle";
 import { FlossLogo } from "./FlossLogo";
 import { usePhone } from "@/lib/device";
+import { logoSound, sound } from "@/lib/sound";
 import ui from "@/data/ui.json";
 
 /**
@@ -21,6 +22,11 @@ export function NavSub({ toggles, bareToggles = false, wordmark = true, tone = "
       <Link
         href={"/"}
         aria-label={ui.regions.homeAria}
+        // A link gets the page sweep, not a click; the logo's own click sound (Site Settings → logo) plays on top when there is one.
+        onClick={() => {
+          const click = logoSound().click;
+          if (click) sound.cue("click", click);
+        }}
         className="fixed bottom-4 left-margin z-50 block transition-transform duration-400 ease-[cubic-bezier(0.34,1.4,0.64,1)] active:scale-90"
       >
         <FlossLogo tone={tone} />

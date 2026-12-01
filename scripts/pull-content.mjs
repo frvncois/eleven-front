@@ -173,6 +173,10 @@ async function main() {
 
   // ---------- site.json ----------
   const site = await api("site-setting", {
+    // The logo's file and its two sounds. The whole group is optional.
+    "populate[logo][populate][file][fields][0]": "url",
+    "populate[logo][populate][hoverSound][fields][0]": "url",
+    "populate[logo][populate][clickSound][fields][0]": "url",
     // The nav's own fields come back anyway; its two sounds are media, so they must be asked for.
     "populate[nav][populate][hoverSound][fields][0]": "url",
     "populate[nav][populate][transitionSound][fields][0]": "url",
@@ -196,6 +200,13 @@ async function main() {
   }
 
   await write("site.json", {
+    // The floss logo: its .lottie and the sounds hovering and clicking it make. Null where the editor
+    // left a field empty — the site then keeps the logo bundled in public/icons and the kit's sounds.
+    logo: {
+      file: url(site.logo?.file),
+      hoverSound: takesOf(site.logo?.hoverSound),
+      clickSound: takesOf(site.logo?.clickSound),
+    },
     // `key` and `platform` exist so code never matches on an editable label
     // (MenuCard used to branch on label === "Mixers" / "Instagram").
     // Each link's own two sounds — hovering it, and the sweep that lands on its page — null where

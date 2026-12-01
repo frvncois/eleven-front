@@ -49,7 +49,22 @@ const seqPos = new Map<string, number>()
 // sound. Everything else in CUES stays in code.
 type Takes = string[] | null
 type CmsNavItem = { key: string; match: string; hoverSound?: Takes; transitionSound?: Takes }
+type CmsLogo = { hoverSound?: Takes; clickSound?: Takes }
 const navItems = (site as { nav: CmsNavItem[] }).nav
+// Optional: content pulled before the logo group existed has no `logo` at all.
+const cmsLogo = (site as { logo?: CmsLogo | null }).logo
+
+/**
+ * The floss logo's own sounds (Site Settings → logo → `hoverSound` / `clickSound`), null where the
+ * editor gave it none. Hover: the logo has no bundled hover sound, so null means silence. Click:
+ * `sound.cue("click", logoSound().click)` plays the kit's click when null.
+ */
+export function logoSound(): { hover: Takes; click: Takes } {
+  return {
+    hover: cmsLogo?.hoverSound?.length ? cmsLogo.hoverSound : null,
+    click: cmsLogo?.clickSound?.length ? cmsLogo.clickSound : null,
+  }
+}
 
 /**
  * A nav link's own hover takes (Site Settings → nav → `hoverSound`), or null when that link has

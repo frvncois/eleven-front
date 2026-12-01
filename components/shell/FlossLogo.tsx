@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import type { DotLottie } from "@lottiefiles/dotlottie-web";
 import { prefersReducedMotion } from "@/lib/motion";
+import { logoSound, sound } from "@/lib/sound";
+import site from "@/data/site.json";
 
 /**
  * The floss logo, animated: hover scrubs the hand-drawn Lottie
@@ -21,7 +23,13 @@ import { prefersReducedMotion } from "@/lib/motion";
  * Canvas sizing: in the 500×500 Lottie the floss box at frame 0 spans x 60–368, y 86–436, so the
  * canvas is scaled and offset to land that box in its slot: the webp's 106.651×113.346, 20 % smaller,
  * so 85.32×90.68.
+ *
+ * The drawing itself is editable: Site Settings → logo → `file` (a .lottie) replaces the bundled one, and its
+ * `hoverSound` plays on hover (there is none in the kit, so an empty field means silence). The click sound is
+ * the caller's: the logo is a Link or a button depending on the page, see `logoSound().click`.
  */
+const BUNDLED_SRC = "/icons/logo-floss.lottie";
+const SRC = (site as { logo?: { file?: string | null } | null }).logo?.file || BUNDLED_SRC;
 const DURATION = 600;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -180,7 +188,7 @@ export function FlossLogo({ tone = "dark", line = 0.5, outlined = tone === "dark
       DotLottie.setWasmUrl("/icons/dotlottie-player.wasm");
       const p = new DotLottie({
         canvas: sourceRef.current,
-        src: "/icons/logo-floss.lottie",
+        src: SRC,
         autoplay: false,
         loop: false,
         renderConfig: { autoResize: true, devicePixelRatio: window.devicePixelRatio || 1 },
@@ -219,6 +227,7 @@ export function FlossLogo({ tone = "dark", line = 0.5, outlined = tone === "dark
   };
 
   const box = { width: CANVAS, height: CANVAS, left: -OFFSET_X, bottom: -OFFSET_BOTTOM };
+  const hover = logoSound().hover;
 
   return (
     <span
@@ -226,6 +235,7 @@ export function FlossLogo({ tone = "dark", line = 0.5, outlined = tone === "dark
       style={{ width: SLOT.w, height: SLOT.h }}
       onMouseEnter={() => scrubTo(1)}
       onMouseLeave={() => scrubTo(0)}
+      onPointerEnter={() => hover && sound.cue("navHover", hover)}
       onFocus={() => scrubTo(1)}
       onBlur={() => scrubTo(0)}
     >

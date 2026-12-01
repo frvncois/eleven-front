@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import home from "@/data/home.json";
-import { sound } from "@/lib/sound";
+import { logoSound, sound } from "@/lib/sound";
 import { NavBar } from "@/components/shell/NavBar";
 import { NavSub } from "@/components/shell/NavSub";
 import { PacificClock } from "./PacificClock";
@@ -77,7 +77,12 @@ export function Home() {
         <motion.button
           type="button"
           aria-label={ui.regions.homeGateAria}
-          onClick={() => setGateSeen(false)}
+          // Its own click sound (Site Settings → logo → clickSound) in place of ClickSound's kit click; the kit's when empty.
+          data-sound="off"
+          onClick={() => {
+            sound.cue("click", logoSound().click);
+            setGateSeen(false);
+          }}
           disabled={gate}
           className="absolute bottom-4 left-margin z-10 block cursor-pointer transition-transform duration-400 ease-[cubic-bezier(0.34,1.4,0.64,1)] active:scale-90 disabled:pointer-events-none"
           initial={false}

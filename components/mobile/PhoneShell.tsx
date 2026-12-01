@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePhone } from "@/lib/device";
 import { gateSeen, setGateSeen, subscribeGate } from "@/lib/gate";
-import { sound } from "@/lib/sound";
+import { logoSound, sound } from "@/lib/sound";
 import { EASE_DISSOLVE, PHONE_MOTION } from "@/lib/motion";
 import { SoundToggle } from "@/components/shell/SoundToggle";
 import { useDock } from "./dock";
@@ -72,6 +72,9 @@ export function PhoneShell() {
                 aria-label={pathname === "/" ? ui.regions.homeGateAria : ui.regions.homeAria}
                 // On the home it brings the sound gate back, like the desktop floss; elsewhere it just goes home.
                 onClick={(e) => {
+                  // Its own click sound (Site Settings → logo → clickSound) when there is one; a link otherwise gets the sweep only.
+                  const click = logoSound().click;
+                  if (click) sound.cue("click", click);
                   if (pathname !== "/") return;
                   e.preventDefault();
                   setGateSeen(false);
