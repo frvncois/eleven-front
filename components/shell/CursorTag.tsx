@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { DUR, EASE_OUT, THEME_INK, themeColor, wedgeColor } from "@/lib/motion";
@@ -15,6 +15,8 @@ import { appScale } from "@/lib/device";
  * About pink…), text black or grey for contrast. An element with data-cursor-tone="chip" gets the grey chip with black
  * text instead (the Mixers wedge backdrop, where the wedge already wears the page colour); "accent" = the page accent with its ink (the Mixers wedge's CLOSE; grey text on the dark accents); any other value is a brand colour
  * name with black text (data-cursor-tone="pink": the Contact butterfly's "click me"). Mouse only: nothing on touch.
+ * The label follows the attribute, not just the pointer: when a click flips an element's data-cursor (the players'
+ * "pause" → "play", the home reel) the tag changes at once, with the mouse still.
  */
 export function CursorTag() {
   const [label, setLabel] = useState<string | null>(null);
@@ -30,22 +32,39 @@ export function CursorTag() {
   const sx = useSpring(x, { stiffness: 900, damping: 60, mass: 0.4 });
   const sy = useSpring(y, { stiffness: 900, damping: 60, mass: 0.4 });
 
+  // What is under the pointer, so an attribute change can be re-read without a move.
+  const under = useRef<Element | null>(null);
+
   useEffect(() => {
     if (!window.matchMedia("(pointer: fine)").matches) return;
+    const read = () => {
+      const target = under.current?.isConnected ? under.current : null;
+      const el = target?.closest?.("[data-cursor]");
+      setLabel(el?.getAttribute("data-cursor") || null);
+      setTone(el?.getAttribute("data-cursor-tone") || null);
+    };
     const onMove = (e: PointerEvent) => {
       // The tag lives inside the zoomed stage: convert viewport px to design units. The offset is in
       // screen px so it clears the arrow at any zoom.
       const s = appScale();
       x.set((e.clientX + 22) / s);
       y.set((e.clientY + 14) / s);
-      const el = (e.target as Element | null)?.closest?.("[data-cursor]");
-      setLabel(el?.getAttribute("data-cursor") || null);
-      setTone(el?.getAttribute("data-cursor-tone") || null);
+      under.current = e.target as Element | null;
+      read();
     };
-    const onLeave = () => setLabel(null);
+    const onLeave = () => {
+      under.current = null;
+      setLabel(null);
+    };
+    // A data-cursor that changes under a still pointer (a click toggled it) re-reads the label.
+    const observer = new MutationObserver(() => {
+      if (under.current) read();
+    });
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-cursor", "data-cursor-tone"] });
     window.addEventListener("pointermove", onMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
+      observer.disconnect();
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
