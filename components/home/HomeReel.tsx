@@ -5,6 +5,9 @@ import { sound } from "@/lib/sound";
 
 /**
  * Media/Reel: the full-screen reel. On the sound bus, so the gate, mute and overlays control it.
+ * `crossOrigin="anonymous"` is set in the markup, before the source loads: the bus routes the element through Web
+ * Audio (sound.registerMedia), and a media element fetched without CORS plays silent once routed. The Strapi media
+ * host answers every origin with Access-Control-Allow-Origin: *, so the CORS fetch succeeds.
  * It plays under the gate (a band of it shows below the panel) and keeps playing as the gate swings away: no
  * restart, so opening the gate reads as one continuous shot.
  */
@@ -24,6 +27,7 @@ export function HomeReel({ src, poster }: { src: string; poster: string }) {
       ref={ref}
       src={src}
       poster={poster}
+      crossOrigin="anonymous"
       autoPlay
       loop
       playsInline

@@ -6,6 +6,7 @@ import home from "@/data/home.json";
 import ui from "@/data/ui.json";
 import { sound } from "@/lib/sound";
 import { SWING, prefersReducedMotion } from "@/lib/motion";
+import { isPhone } from "@/lib/device";
 import { SoundToggle } from "@/components/shell/SoundToggle";
 
 // The count's words. Not content: the loader counts to ten in English and the timing below is
@@ -21,6 +22,24 @@ const SWING_S = 0.7;
 const SWING_LAG_S = 0.14; // the right corner follows the left, like the Mixers wedge closing
 /** When the home's nav (Home, PhoneShell) fades in, counted from the moment the gate starts to leave. */
 export const GATE_EXIT = 0.45;
+/** The last word's time, from the count's start. */
+const LAST_MS = FIRST_MS + (WORDS.length - 1) * STEP_MS;
+
+/**
+ * When the count started, on the performance.now() clock. The gate is in the server HTML, so on the first load it is
+ * on screen well before React is: the words are a CSS animation (globals.css .gate-word) running from the paint, and
+ * the step sounds and the swing-up here follow the same clock, read from html data-paint (app/layout.tsx). On the
+ * phone the stage stays hidden until the layouts have hydrated (.phone-ready) and the animation waits with it, so
+ * there the count starts now. Spent once: a gate reopened later (the floss logo) is new markup, counting from its mount.
+ */
+let paintSpent = false;
+function countStart() {
+  const now = performance.now();
+  if (paintSpent || isPhone()) return now;
+  paintSpent = true;
+  const paint = Number(document.documentElement.dataset.paint);
+  return Number.isFinite(paint) && paint > 0 && paint <= now ? paint : now;
+}
 
 // The panel: a yellow panel over the home reel, its lower edge 65 above
 // the screen's bottom at the left and 135 at the right, so a band of the playing video shows under it. Kept relative
@@ -31,7 +50,8 @@ const EDGE_PHONE = { left: 48, right: 67 };
 /**
  * Sound gate, over the playing home reel: the H3 line
  * and SOUND OFF / ON (the choice) centred at the top, the counting words "one" … "ten" in a row above the big ELEVEN.
- * The words appear one at a time (a step sound each, heard only with sound on); after "ten" the panel swings back up,
+ * The words appear one at a time, 2 s after the panel is first seen (a step sound each, heard only with sound on);
+ * on the first load they run as CSS from the paint, before React is ready (see countStart). After "ten" the panel swings back up,
  * left corner first, like the Mixers wedge closing. Choosing OFF or ON opens it at once (no waiting for the count);
  * with no choice, it leaves on its own after "ten".
  * `onDone` fires when the swing starts (the home marks the gate seen); AnimatePresence keeps this mounted until the
@@ -64,24 +84,34 @@ export function GateLoader({ onDone, phone = false }: { onDone: () => void; phon
     return () => ro.disconnect();
   }, [left, right, edge.left, edge.right]);
 
-  // The count, then hand over to the home.
+  // The count, then hand over to the home. Picks up wherever the CSS words already are (a late hydration on the
+  // first load), so the sounds and the swing-up stay in step with what is on screen.
+  const t0 = useRef<number | null>(null);
   useEffect(() => {
-    let n = 0;
+    if (t0.current === null) t0.current = countStart();
+    const elapsed = performance.now() - t0.current;
+    let n = Math.min(WORDS.length, Math.max(0, Math.floor((elapsed - FIRST_MS) / STEP_MS) + 1));
+    setShown(n);
     let done: ReturnType<typeof setTimeout> | undefined;
     let tick: ReturnType<typeof setInterval> | undefined;
-    const start = setTimeout(() => {
-      const next = () => {
-        n += 1;
-        setShown(n);
-        sound.cue("step");
-        if (n === WORDS.length) {
-          clearInterval(tick);
-          done = setTimeout(onDone, HOLD_MS);
-        }
-      };
-      next();
-      tick = setInterval(next, STEP_MS);
-    }, FIRST_MS);
+    let start: ReturnType<typeof setTimeout> | undefined;
+    const next = () => {
+      n += 1;
+      setShown(n);
+      sound.cue("step");
+      if (n === WORDS.length) {
+        clearInterval(tick);
+        done = setTimeout(onDone, HOLD_MS);
+      }
+    };
+    if (n === WORDS.length) {
+      done = setTimeout(onDone, Math.max(0, LAST_MS + HOLD_MS - elapsed));
+    } else {
+      start = setTimeout(() => {
+        next();
+        if (n < WORDS.length) tick = setInterval(next, STEP_MS);
+      }, Math.max(0, FIRST_MS + n * STEP_MS - elapsed));
+    }
     return () => {
       clearTimeout(start);
       clearInterval(tick);
@@ -132,12 +162,10 @@ export function GateLoader({ onDone, phone = false }: { onDone: () => void; phon
           aria-valuenow={shown}
           className="t-h5 mr-margin ml-[46px] flex justify-between text-neutral-1000 phone:ml-margin phone:text-[11px]"
         >
-          {/* Each word fades up as it is counted (a CSS transition: no animation frames needed). */}
+          {/* Each word fades up on its own delay (globals.css .gate-word): pure CSS from the panel's paint, so the
+              count shows even before React is ready. `shown` only feeds the progressbar and the sounds. */}
           {WORDS.map((w, i) => (
-            <span
-              key={w}
-              className={`transition-[opacity,translate] duration-300 ease-out ${i < shown ? "translate-y-0 opacity-100" : "translate-y-1.5 opacity-0"}`}
-            >
+            <span key={w} className="gate-word" style={{ animationDelay: `${FIRST_MS + i * STEP_MS}ms` }}>
               {w}
             </span>
           ))}

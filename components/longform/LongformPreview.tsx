@@ -4,14 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import VimeoPlayer from "@vimeo/player";
 import { motion, useReducedMotion } from "framer-motion";
 import { embedUrl } from "@/components/mixers/Player";
+import { useSound } from "@/lib/sound";
 import type { Film } from "./LongformReel";
 
 /** The preview window: Eleven's 10 s loop. */
 const WINDOW_S = 10;
 
 /**
- * A longform film's preview: the film itself, muted, looping the 10 s from its `previewStart`
- * (Strapi → Project → previewStart; 0 where it is unset, so the loop opens the film).
+ * A longform film's preview: the film itself, looping the 10 s from its `previewStart`
+ * (Strapi → Project → previewStart; 0 where it is unset, so the loop opens the film). It plays with its own sound
+ * whenever the site's sound is on (the gate's choice, the SOUND chip): the embed starts muted so autoplay is never
+ * refused, then follows the sound state through the Vimeo API.
  *
  * Only the film on screen gets a frame — one Vimeo stream at a time, the rule the Player follows
  * too — and it goes when the film leaves or the full player opens over it. The still stays
@@ -40,10 +43,14 @@ export function LongformPreview({
   // Most films are 16:9; the real ratio arrives from Vimeo and corrects the cover sizing.
   const [ratio, setRatio] = useState(16 / 9);
   const start = film.previewStart ?? 0;
+  const s = useSound();
+  const on = s.unlocked && !s.muted;
+  const player = useRef<VimeoPlayer | null>(null);
 
   useEffect(() => {
     if (!active || still || !frame.current) return;
     const p = new VimeoPlayer(frame.current);
+    player.current = p;
     let gone = false;
     // `timeupdate` is also how we know Vimeo has painted: it fades the film in over the still.
     const onTime = ({ seconds }: { seconds: number }) => {
@@ -52,7 +59,6 @@ export function LongformPreview({
       // Past the window, or behind it after a loop: back to the top of the preview.
       if (seconds >= start + WINDOW_S || seconds < start - 1) p.setCurrentTime(start).catch(() => {});
     };
-    p.setVolume(0).catch(() => {});
     if (start) p.setCurrentTime(start).catch(() => {});
     p.play().catch(() => {}); // autoplay refused, or no network: the still carries the preview
     p.on("timeupdate", onTime);
@@ -61,12 +67,21 @@ export function LongformPreview({
       .catch(() => {});
     return () => {
       gone = true;
+      player.current = null;
       setShowing(false);
       p.off("timeupdate", onTime);
       // The frame itself is unmounted by React; just stop the stream.
       p.pause().catch(() => {});
     };
   }, [active, still, start, film.vimeo]);
+
+  // The film's sound follows the site's: on with the gate's ON / the SOUND chip, off with OFF.
+  useEffect(() => {
+    const p = player.current;
+    if (!p) return;
+    p.setMuted(!on).catch(() => {});
+    p.setVolume(on ? 1 : 0).catch(() => {});
+  }, [on, active, still]);
 
   return (
     <>

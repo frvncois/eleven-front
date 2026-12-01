@@ -34,8 +34,10 @@ export const viewport: Viewport = {
  * globals.css; reserved here too so it does not wait for the stylesheet). The scrollbar is measured
  * on a probe: Chrome's root clientWidth ignores the reserved gutter on pages that don't scroll. Kept in sync on resize by components/shell/StageScale.
  * A phone (under 1024 px or touch only, lib/device) gets html.phone and the 390 stage instead.
+ * Also stamps the first paint (html data-paint, performance.now()): the sound gate's count starts from it, so the words
+ * come 2 s after the panel is seen, not 2 s after React has hydrated (components/home/GateLoader).
  */
-const SCALE_BEFORE_PAINT = `(function(){var r=document.documentElement,d=document.createElement("div");r.style.scrollbarGutter="stable";d.style.cssText="position:absolute;top:-999px;width:99px;height:99px;overflow:scroll";r.appendChild(d);var b=d.offsetWidth-d.clientWidth;r.removeChild(d);var c=matchMedia("(pointer: coarse)").matches&&!matchMedia("(pointer: fine)").matches,p=innerWidth<1024||c;if(p)r.classList.add("phone");var s=p?innerWidth/390:(innerWidth-b)/1440;r.style.setProperty("--app-scale",s.toFixed(4));r.style.setProperty("--vh",(innerHeight/s).toFixed(2)+"px")})()`;
+const SCALE_BEFORE_PAINT = `(function(){var r=document.documentElement,d=document.createElement("div");r.style.scrollbarGutter="stable";d.style.cssText="position:absolute;top:-999px;width:99px;height:99px;overflow:scroll";r.appendChild(d);var b=d.offsetWidth-d.clientWidth;r.removeChild(d);var c=matchMedia("(pointer: coarse)").matches&&!matchMedia("(pointer: fine)").matches,p=innerWidth<1024||c;if(p)r.classList.add("phone");var s=p?innerWidth/390:(innerWidth-b)/1440;r.style.setProperty("--app-scale",s.toFixed(4));r.style.setProperty("--vh",(innerHeight/s).toFixed(2)+"px");r.dataset.paint=String(Math.round(performance.now()))})()`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
