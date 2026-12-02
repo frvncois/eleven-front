@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
-import { LayoutGroup, motion, motionValue, type MotionValue } from "framer-motion";
+import { LayoutGroup, animate, motion, motionValue, type MotionValue } from "framer-motion";
 import type { Project } from "@/lib/content";
 import { Chrome } from "@/components/shell/Chrome";
 import { Player, openWithSound } from "@/components/mixers/Player";
@@ -17,6 +17,8 @@ import ui from "@/data/ui.json";
 export type Tile = Project & { label: string; client: string; x: number; y: number; w: number; h: number };
 
 const MORPH = { duration: 0.6, ease: EASE_DISSOLVE };
+// After the morph the grid curls over the ball from flat.
+const BEND = { duration: 0.5, ease: EASE_DISSOLVE };
 const r169 = (w: number) => Math.round((w * 9) / 16);
 
 // List: three sizes, S / M / L = 2 / 3 / 4 columns. Like the phone list: every card ends on the
@@ -239,14 +241,25 @@ function GridView({
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the viewport height only exists after mount (static prerender)
   useEffect(() => setHeight(vhOf()), []);
   // The page's own tiles stay in place (hit areas, and the morph to and from the list): visible
-  // while the morph plays, then the ball takes over.
+  // while the morph plays, then the ball takes over. The hand-over is a cut, not a crossfade: the ball
+  // is drawn flat at that moment (bend 0), pixel for pixel where the morph left the tiles, and only
+  // then curls up. A crossfade showed both layers at half strength over the white page (a flash) and
+  // the bent copy of every off-centre tile beside its flat one (a jump).
   const [morphing, setMorphing] = useState(fromList);
+  const [bend] = useState(() => motionValue(fromList ? 0 : 1));
   useEffect(() => {
     preloadArchive();
     if (!fromList) return;
-    const t = setTimeout(() => setMorphing(false), MORPH.duration * 1000 + 50);
-    return () => clearTimeout(t);
-  }, [fromList]);
+    let curl: ReturnType<typeof animate> | undefined;
+    const t = setTimeout(() => {
+      setMorphing(false);
+      curl = animate(bend, 1, BEND);
+    }, MORPH.duration * 1000 + 50);
+    return () => {
+      clearTimeout(t);
+      curl?.stop();
+    };
+  }, [fromList, bend]);
   const items = useMemo(() => tiles.map((t) => ({ poster: t.poster ?? null, w: t.w, h: r169(t.w) })), [tiles]);
 
   useEffect(() => {
@@ -425,7 +438,7 @@ function GridView({
         if (i !== null) onPlay(i);
       }}
     >
-      <div className="pointer-events-none absolute inset-0 transition-opacity duration-300 ease-out" style={{ opacity: morphing ? 1 : 0 }}>
+      <div className="pointer-events-none absolute inset-0" style={{ opacity: morphing ? 1 : 0 }}>
         {tiles.map((t, i) => (
           <motion.div
             key={t.slug}
@@ -439,7 +452,7 @@ function GridView({
           </motion.div>
         ))}
       </div>
-      <BallCanvas items={items} pos={pos} height={height} radius={BALL_RADIUS} visible={!morphing} hover={hoverRef} label={label} />
+      <BallCanvas items={items} pos={pos} height={height} radius={BALL_RADIUS} bend={bend} visible={!morphing} hover={hoverRef} label={label} />
       {/* The hovered project's caption, the mixer chips (client over title), laid along its bent bottom edge
           (BallCanvas moves it). */}
       <div ref={label} aria-hidden className="pointer-events-none absolute top-0 left-0 flex origin-top-left flex-col items-start whitespace-nowrap opacity-0 transition-opacity duration-300 ease-out">

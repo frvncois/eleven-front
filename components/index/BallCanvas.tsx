@@ -15,6 +15,7 @@ attribute vec2 a_uv;
 uniform vec4 u_rect;    // flat x, y, w, h in screen px
 uniform vec2 u_screen;  // 1440 x screen height
 uniform float u_radius; // ball radius in px
+uniform float u_bend;   // 0 = flat grid, 1 = fully bent over the ball
 varying vec2 v_uv;
 void main() {
   vec2 p = u_rect.xy + a_uv * u_rect.zw;
@@ -22,7 +23,7 @@ void main() {
   vec2 d = p - c;
   float s = length(d);
   // A point s px from the centre of the flat grid shows at R·sin(s/R) on the ball.
-  float r = u_radius * sin(min(s, u_radius * 1.5) / u_radius);
+  float r = mix(s, u_radius * sin(min(s, u_radius * 1.5) / u_radius), u_bend);
   vec2 q = c + (s > 0.0 ? d * (r / s) : d);
   vec2 clip = q / u_screen * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
@@ -42,12 +43,15 @@ void main() {
  * The Archive grid drawn on the GPU, bent over a ball: thumbnails curve with it,
  * flat in the middle and rolling away at the edges and corners. Positions come from the grid's
  * flat layout (motion values, read every frame); `hover` gets a label that follows the curve.
+ * `bend` (0 flat → 1 ball, read every frame) lets the grid land flat where the list's morph left it
+ * and then curl over the ball, so the hand-over from the page's own tiles is a cut, not a crossfade.
  */
 export function BallCanvas({
   items,
   pos,
   height,
   radius,
+  bend,
   visible,
   hover,
   label,
@@ -56,6 +60,7 @@ export function BallCanvas({
   pos: { left: MotionValue<number>; top: MotionValue<number> }[];
   height: number;
   radius: number;
+  bend: MotionValue<number>;
   visible: boolean;
   hover: React.RefObject<number | null>;
   label: React.RefObject<HTMLDivElement | null>;
@@ -103,6 +108,7 @@ export function BallCanvas({
     const uCrop = gl.getUniformLocation(prog, "u_crop");
     gl.uniform2f(gl.getUniformLocation(prog, "u_screen"), 1440, height);
     gl.uniform1f(gl.getUniformLocation(prog, "u_radius"), radius);
+    const uBend = gl.getUniformLocation(prog, "u_bend");
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -164,6 +170,7 @@ export function BallCanvas({
         .forEach(({ i }) => budget-- > 0 && upload(items[i], tex[i]));
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(uBend, bend.get());
       items.forEach((it, i) => {
         const t = tex[i];
         if (!t.tex) return;
@@ -205,13 +212,13 @@ export function BallCanvas({
         if (!el.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
       });
     };
-  }, [items, pos, height, radius, hover, label]);
+  }, [items, pos, height, radius, bend, hover, label]);
 
   return (
     <canvas
       ref={canvas}
       aria-hidden
-      className="pointer-events-none absolute top-0 left-0 transition-opacity duration-300 ease-out"
+      className="pointer-events-none absolute top-0 left-0"
       style={{ width: 1440, height, opacity: visible ? 1 : 0 }}
     />
   );
