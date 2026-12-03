@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { SoundToggle } from "./SoundToggle";
+import { MuteToggle, SoundToggle } from "./SoundToggle";
 import { FlossLogo } from "./FlossLogo";
 import { usePhone } from "@/lib/device";
 import { logoSound, sound } from "@/lib/sound";
@@ -13,7 +13,7 @@ import ui from "@/data/ui.json";
  * (tone "light") the floss is dimmed so it reads. Hover plays the floss animation
  * (FlossLogo); press squeezes it.
  */
-export function NavSub({ toggles, bareToggles = false, wordmark = true, tone = "dark" }: { toggles?: React.ReactNode; bareToggles?: boolean; wordmark?: boolean; tone?: "dark" | "light" }) {
+export function NavSub({ toggles, bareToggles = false, wordmark = true, tone = "dark", media = false }: { toggles?: React.ReactNode; bareToggles?: boolean; wordmark?: boolean; tone?: "dark" | "light"; media?: boolean }) {
   // Phone: the dock (components/mobile/PhoneShell) carries the floss and the sound toggle.
   if (usePhone()) return null;
   return (
@@ -36,6 +36,12 @@ export function NavSub({ toggles, bareToggles = false, wordmark = true, tone = "
           its own chip (the butterfly on Legal) sits without the grey one around it. */}
       <div className="fixed right-margin bottom-4 z-50 flex items-center justify-end gap-2">
         {toggles && (bareToggles ? toggles : <div className="chip">{toggles}</div>)}
+        {/* `media`: a page that plays sound of its own (the home reel) gets MUTE / UNMUTE for it, next to SFX. */}
+        {media && (
+          <div className="chip">
+            <MuteToggle />
+          </div>
+        )}
         <div className="chip">
           <SoundToggle />
         </div>

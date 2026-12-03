@@ -44,7 +44,7 @@ export function LongformPreview({
   const [ratio, setRatio] = useState(16 / 9);
   const start = film.previewStart ?? 0;
   const s = useSound();
-  const on = s.unlocked && !s.muted;
+  const on = s.unlocked && !s.mediaMuted; // the previews follow MUTE / UNMUTE, not the SFX
   const player = useRef<VimeoPlayer | null>(null);
 
   useEffect(() => {
@@ -75,7 +75,7 @@ export function LongformPreview({
     };
   }, [active, still, start, film.vimeo]);
 
-  // The film's sound follows the site's: on with the gate's ON / the SOUND chip, off with OFF.
+  // The film's sound follows the site's media: on with the gate's ON / UNMUTE, off with OFF / MUTE.
   useEffect(() => {
     const p = player.current;
     if (!p) return;

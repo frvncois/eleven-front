@@ -7,7 +7,7 @@ import { splitCaption, type Project } from "@/lib/content";
 import { mixerBySlug } from "@/lib/content";
 import { sound } from "@/lib/sound";
 import { EASE_DISSOLVE } from "@/lib/motion";
-import { SoundToggle } from "@/components/shell/SoundToggle";
+import { MuteToggle } from "@/components/shell/SoundToggle";
 import site from "@/data/site.json";
 import { useDialogFocus } from "@/lib/dialog-focus";
 import ui from "@/data/ui.json";
@@ -129,8 +129,9 @@ type Props = {
 export function Player({ films, index, onIndex, onClose, longform = false }: Props) {
   const open = index !== null;
   const film = open ? films[index] : null;
-  // The film always has its sound; the SOUND chip in the corner only drives the site's own sounds.
-  const muted = false;
+  // The film opens with its sound; MUTE / UNMUTE in the corner controls it (kept from film to film while open).
+  // The iframe always loads unmuted (`muted` is not in its src, so toggling never reloads the film).
+  const [muted, setMuted] = useState(false);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<VimeoPlayer | null>(null);
@@ -206,6 +207,14 @@ export function Player({ films, index, onIndex, onClose, longform = false }: Pro
     };
   }, [film, index, films.length, onIndex]);
 
+  // MUTE / UNMUTE: on the film shown, and on every next film while the player stays open.
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    p.setMuted(muted).catch(() => {});
+    if (!muted) p.setVolume(1).catch(() => {});
+  }, [muted, film]);
+
   const toggle = useCallback(() => {
     const p = playerRef.current;
     if (!p) return;
@@ -252,7 +261,7 @@ export function Player({ films, index, onIndex, onClose, longform = false }: Pro
                   <iframe
                     key={f.slug}
                     ref={frameRef}
-                    src={embedUrl(f.vimeo, muted)}
+                    src={embedUrl(f.vimeo, false)}
                     title={f.title}
                     // Controls are our own (the frame takes no pointer either): keep keyboard focus out of the Vimeo frame.
                     tabIndex={-1}
@@ -364,9 +373,9 @@ export function Player({ films, index, onIndex, onClose, longform = false }: Pro
             >
               {labels.close}
             </button>
-            {/* SOUND in the same small chip, centred on the time line (24 tall row at vh − 53). */}
+            {/* MUTE / UNMUTE for the film, in the same small chip, centred on the time line (24 tall row at vh − 53). */}
           <div className="chip-sm pointer-events-auto absolute right-margin" style={{ top: "calc(var(--vh) - 51px)" }}>
-              <SoundToggle />
+              <MuteToggle muted={muted} onToggle={() => setMuted((m) => !m)} />
             </div>
           </div>
         </motion.div>
