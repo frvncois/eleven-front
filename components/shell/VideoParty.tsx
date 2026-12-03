@@ -69,6 +69,7 @@ export function VideoParty({ on }: { on: boolean }) {
   useEffect(() => {
     if (!on) return;
     sound.setMuted(false);
+    sound.setMediaMuted(false); // its music is on the media bus
     sound.unlock();
     window.__lenis?.stop();
     // Its music, looping, on the site's sound bus (so the sound toggle still mutes it).
