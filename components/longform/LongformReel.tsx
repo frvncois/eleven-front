@@ -87,7 +87,7 @@ export function LongformReel({ films }: { films: Film[] }) {
             className="relative block h-(--vh) w-[1440px] cursor-pointer overflow-hidden"
           >
             {/* The film previews itself while it is the one on screen; the full player takes over on click. */}
-            <LongformPreview film={f} active={i === index && playing === null} stage={1440} />
+            <LongformPreview film={f} active={i === index && playing === null} stage="1440px" />
             <div className="absolute inset-0 bg-neutral-1000/25" />
           </button>
         ))}

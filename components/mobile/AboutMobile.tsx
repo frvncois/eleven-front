@@ -40,17 +40,17 @@ export function AboutMobile() {
         {/* The sticker at 60 %, resting in the intro's first-line indent (col 1), held at 14 % of the
             screen and riding over the story like desktop. */}
         <StorySticker src={story.sticker.src} width={72} height={31} top={170} left={16} hold="14%" />
-        {/* Top padding 324. */}
+        {/* Top padding 324. Phone: one continuous text, margin to margin, the notes together under it. */}
         <section className="flex flex-col px-margin pt-[324px]">
           <p className="font-serif text-[26px] leading-none" style={block(0)}>
             {story.intro}
           </p>
           {story.paragraphs.map((p, i) => (
-            <p key={p.note.n} className="font-serif text-[26px] leading-none" style={block(i + 1)}>
+            <p key={p.note.n} className="font-serif text-[26px] leading-none tablet:hidden" style={block(i + 1)}>
               <StoryText text={p.text} />
             </p>
           ))}
-          <div className="mt-8 flex flex-col gap-3">
+          <div className="mt-8 flex flex-col gap-3 tablet:hidden">
             {story.paragraphs.map((p) => (
               <aside key={p.note.n} className="t-body-sm flex w-span-3 gap-2">
                 <NoteNumber n={p.note.n} className="shrink-0" />
@@ -60,8 +60,24 @@ export function AboutMobile() {
               </aside>
             ))}
           </div>
+          {/* Tablet: the desktop layout on 8 columns. Each paragraph on the right (paragraph 1 cols 3 to 8,
+              paragraph 2 cols 4 to 8, first line indented one column), its note on the left beside it. */}
+          {story.paragraphs.map((p, i) => (
+            <div key={p.note.n} className={`hidden w-full justify-between tablet:flex ${i === 0 ? "items-end" : "items-center"}`}>
+              <aside className="t-body-sm flex w-span-2 shrink-0 gap-2">
+                <NoteNumber n={p.note.n} className="shrink-0" />
+                <span className="min-w-0">
+                  <NoteText text={p.note.text} photo={"photo" in p.note ? p.note.photo : undefined} />
+                </span>
+              </aside>
+              <p className={`indent-col shrink-0 font-serif text-[26px] leading-none ${i === 0 ? "w-span-6" : "w-span-5"}`}>
+                <StoryText text={p.text} />
+              </p>
+            </div>
+          ))}
         </section>
-        <div className="relative h-[360px]">
+        {/* Phone: the globe on cols 2 to 5, its note under it on the margin. */}
+        <div className="relative h-[360px] tablet:hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={story.globe.src}
@@ -70,10 +86,25 @@ export function AboutMobile() {
             height={story.globe.height}
             className="absolute top-12 left-col-2 h-auto w-span-4"
           />
-          {/* The globe's note under it, on the margin. */}
           <aside className="t-body-sm absolute bottom-6 left-margin flex w-span-3 gap-2">
             <NoteNumber n={story.globe.note.n} className="shrink-0" />
             <span>{story.globe.note.text}</span>
+          </aside>
+        </div>
+        {/* Tablet: like desktop, the globe with its note right beside it, level with its top (globe cols 3 to 6,
+            note cols 7 and 8: one column is too narrow for the note on 8 columns). */}
+        <div className="hidden grid-cols-8 gap-x-gutter px-margin pt-20 pb-20 tablet:grid">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={story.globe.src}
+            alt={story.globe.alt}
+            width={story.globe.width}
+            height={story.globe.height}
+            className="col-span-4 col-start-3 h-auto w-full"
+          />
+          <aside className="t-body-sm col-span-2 col-start-7 flex gap-2 self-start">
+            <NoteNumber n={story.globe.note.n} className="shrink-0" />
+            <span className="min-w-0">{story.globe.note.text}</span>
           </aside>
         </div>
       </div>
@@ -85,7 +116,7 @@ export function AboutMobile() {
           {services.items.map(([name, note], i) => (
             <li key={name} className={`flex flex-col items-center gap-3 py-4 text-center ${i < services.items.length - 1 ? "border-b border-neutral-1000" : ""}`}>
               <span className="font-serif text-[20px] leading-none uppercase [font-stretch:87.5%]">{name}</span>
-              <span className="font-sans text-[16px] leading-[1.15] font-bold text-balance">
+              <span className="font-sans text-[16px] leading-[1.15] font-bold text-balance tablet:max-w-[calc(6*var(--grid-step))]">
                 <ServiceText text={note} />
               </span>
             </li>

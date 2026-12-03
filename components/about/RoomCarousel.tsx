@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { sound, type RoomHandle, type RoomPreset } from "@/lib/sound";
-import { usePhone, appScale } from "@/lib/device";
+import { usePhone, appScale, useStageWidth } from "@/lib/device";
 import { prefersReducedMotion } from "@/lib/motion";
 import { lerpQuad, quadVisible, rectToQuadCss, taperField, type Quad } from "@/lib/perspective";
 import { ROOM_HEIGHTS } from "@/lib/layout";
@@ -20,7 +20,7 @@ const PHONE_W = Math.round(W * (390 / 1440) * 1.6);
 const PHONE_GAP = 8;
 // Warp: the mixer carousel's bend. Flat at rest and while drifting; speed (drag,
 // throw, sideways swipe) bends the banner into the ELEVEN wordmark taper, the vanishing point on the side it heads to.
-// Phone: the phone mixer strip's gentler values (MixerMobile), over the 390 screen.
+// Phone: the phone mixer strip's gentler values (MixerMobile), over the phone stage.
 const WARP = { depth: 1, grow: 1.2, full: 22, bendIn: 0.12, bendOut: 0.05 };
 const PHONE_WARP = { depth: 1, grow: 1.3, full: 18, bendIn: 0.12, bendOut: 0.05 };
 
@@ -47,6 +47,7 @@ export function RoomCarousel({ items }: { items: Room[] }) {
   const centre = useRef<number | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const phone = usePhone();
+  const stageW = useStageWidth();
   const w = phone ? PHONE_W : W;
   const set = items.length * (w + (phone ? PHONE_GAP : GAP));
   // Designed crops, in order (lib/layout); a sixth room would cycle the rhythm rather than break.
@@ -79,7 +80,7 @@ export function RoomCarousel({ items }: { items: Room[] }) {
     let last = performance.now();
     // Warp: each card's flat spot on the stage (track x = stage x), bent by the banner's speed.
     const bend = phone ? PHONE_WARP : WARP;
-    const screen = phone ? 390 : 1440;
+    const screen = phone ? stageW : 1440;
     const margin = phone ? 16 : 24;
     const fieldOpts = { midY: tallest / 2, hLeft: tallest * bend.grow, depth: bend.depth, width: screen };
     const fwd = taperField(fieldOpts);
@@ -146,7 +147,7 @@ export function RoomCarousel({ items }: { items: Room[] }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- heights follow items + w, already covered by set
-  }, [set, phone, tallest]);
+  }, [set, phone, tallest, stageW]);
 
   // Sideways wheel / trackpad swipe moves the banner; vertical wheel is left to the page.
   useEffect(() => {

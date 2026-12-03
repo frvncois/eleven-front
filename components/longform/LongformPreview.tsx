@@ -32,8 +32,8 @@ export function LongformPreview({
 }: {
   film: Film;
   active: boolean;
-  /** The screen's width in CSS px — 1440 desktop, 390 phone — which the frame has to cover. */
-  stage: number;
+  /** The screen's width as a CSS length (1440px desktop, var(--stage-w) phone), which the frame has to cover. */
+  stage: string;
   objectPosition?: string;
 }) {
   // Reduced motion: no autoplaying film, and the still sits at rest.
@@ -116,8 +116,8 @@ export function LongformPreview({
           // film letterboxes inside the frame as soon as the screen is taller than its ratio.)
           className="pointer-events-none absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 transition-opacity duration-700 ease-out"
           style={{
-            width: `max(${stage}px, calc(var(--vh) * ${ratio}))`,
-            height: `max(var(--vh), calc(${stage}px / ${ratio}))`,
+            width: `max(${stage}, calc(var(--vh) * ${ratio}))`,
+            height: `max(var(--vh), calc(${stage} / ${ratio}))`,
             opacity: showing ? 1 : 0,
           }}
         />

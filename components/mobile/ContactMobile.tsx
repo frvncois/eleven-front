@@ -30,12 +30,14 @@ export function ContactMobile() {
         {contact.title}
       </h1>
 
-      <div className="mt-10 h-[216px] w-full overflow-hidden">
+      {/* 216 tall on the 390 phone; on a wider stage it keeps that ratio, up to half the screen. */}
+      <div className="mt-10 h-[min(calc(var(--stage-w)*216/390),calc(var(--vh)/2))] w-full overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={contact.image} alt={contact.imageAlt} width={390} height={216} className="size-full object-cover" />
       </div>
 
-      <address className="mt-10 flex flex-col gap-8 px-margin not-italic">
+      {/* Phone: one column. Tablet: three columns, Studio, Jordan and Adrea on one line, the reps on the next. */}
+      <address className="mt-10 flex flex-col gap-8 px-margin not-italic tablet:grid tablet:grid-cols-3 tablet:gap-x-gutter tablet:gap-y-12">
         <div className="flex flex-col gap-1">
           <p className="t-h5">{contact.studio.label}</p>
           <ContactLink href={contact.studio.map}>
