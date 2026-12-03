@@ -19,7 +19,7 @@ export function LegalMobile() {
       {legal.sections.map((s) => (
         <section key={s.id} id={s.id} className="flex scroll-mt-24 flex-col gap-4 border-t border-neutral-1000 px-margin pt-margin pb-14">
           <h2 className="t-h6 whitespace-pre">{s.label}</h2>
-          <div className="t-body flex flex-col gap-4">
+          <div className="t-body flex flex-col gap-4 tablet:w-span-6">
             {s.paragraphs.map((p) => (
               <p key={p}>{p}</p>
             ))}

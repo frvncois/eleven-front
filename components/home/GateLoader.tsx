@@ -43,7 +43,7 @@ function countStart() {
 
 // The panel: a yellow panel over the home reel, its lower edge 65 above
 // the screen's bottom at the left and 135 at the right, so a band of the playing video shows under it. Kept relative
-// to the screen's bottom so the band survives any height. Phone: the same slope, scaled to 390.
+// to the screen's bottom so the band survives any height. Phone: the same slope, scaled to the 390 phone.
 const EDGE = { left: 65.15, right: 135.08 };
 const EDGE_PHONE = { left: 48, right: 67 };
 
@@ -171,7 +171,7 @@ export function GateLoader({ onDone, phone = false }: { onDone: () => void; phon
           ))}
         </div>
         {/* The ELEVEN (the gate wordmark at 1392 × 284, black: public/icons/eleven-gate-v2.svg), 24 from the left.
-            Phone: 358 wide on the 16 margins. */}
+            Phone: across the stage on the 16 margins (358 on the 390 phone). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/icons/eleven-gate-v2.svg"
@@ -179,7 +179,7 @@ export function GateLoader({ onDone, phone = false }: { onDone: () => void; phon
           width={1392}
           height={284}
           className="mt-[68.32px] ml-margin h-auto max-w-none phone:mt-[19.96px]"
-          style={{ width: phone ? 358 : 1392 }}
+          style={{ width: phone ? "calc(var(--stage-w) - 2 * var(--spacing-margin))" : 1392 }}
         />
       </div>
     </motion.section>

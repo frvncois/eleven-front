@@ -108,6 +108,7 @@ html { scrollbar-gutter: stable; }
 
 :root {
   --app-scale: 1;
+  --stage-w: 1440px;
   --vh: 1024px;
 }
 
@@ -194,25 +195,28 @@ html.phone:not(.phone-ready) .gate-word { animation-play-state: paused; }
 }
 
 /* ------------------------------------------------------------------ */
-/*  Phone stage (390).                                                 */
-/*  html.phone is set before paint (app/layout.tsx): the stage is 390   */
-/*  wide, 5 columns, 16 margin, 8 gutter. `phone:` styles phone only.  */
+/*  Phone stage (390, wider on tablets).                               */
+/*  html.phone is set before paint (app/layout.tsx): the stage is      */
+/*  --stage-w wide (390 zoomed to the window up to 1.3x, then wider),  */
+/*  5 columns (8 on html.tablet, from 560), 16 margin, 8 gutter.       */
+/*  `phone:` styles phone only, `tablet:` the wide phone stage only.   */
 /*  The hydrated desktop markup stays hidden until the phone layouts   */
 /*  have replaced it (StageScale adds .phone-ready).                   */
 /* ------------------------------------------------------------------ */
 @custom-variant phone (&:where(html.phone, html.phone *));
+@custom-variant tablet (&:where(html.tablet, html.tablet *));
 
 html.phone {
-  scrollbar-gutter: auto;
   --spacing-margin: 16px;
   --spacing-gutter: 8px;
   --grid-cols: 5;
-  --grid-col: calc((390px - 2 * var(--spacing-margin) - (var(--grid-cols) - 1) * var(--spacing-gutter)) / var(--grid-cols));
+  --grid-col: calc((var(--stage-w) - 2 * var(--spacing-margin) - (var(--grid-cols) - 1) * var(--spacing-gutter)) / var(--grid-cols));
   /* no rubber-band flash of the page colour behind the dock */
   overscroll-behavior-y: none;
 }
 /* Clip sideways: nothing (the hydrated desktop markup included) may widen the phone's layout viewport. */
-html.phone .stage { width: 390px; overflow-x: clip; }
+html.phone.tablet { --grid-cols: 8; }
+html.phone .stage { width: var(--stage-w); overflow-x: clip; }
 html.phone body { overflow-x: clip; }
 /* Mobile/Nav: Heading/H4 drops 24 → 12 on the phone (in the t-h4 utility, 12 bold caps). Labels and captions keep
    their size. */
