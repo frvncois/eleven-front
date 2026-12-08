@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eleven · Holidays_V11-FINAL-final2</title>
+<meta name="description" content="Happy holidays from Eleven, Santa Monica.">
+<meta name="theme-color" content="#fdfcfc">
+<link rel="preload" href="assets/globe-final.png" as="image">
+<style>
+  @font-face { font-family: "Junicode"; src: url(assets/JunicodeVF-Italic-latin.woff2?v=2) format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
+  @font-face { font-family: "NHaas"; src: url(assets/NHaasGrotesk-65.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "NHaas"; src: url(assets/NHaasGrotesk-75.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+  :root {
+    --brand-red: #ed2024;
+    --paper: #fdfcfc;
+    --serif: "Junicode", Georgia, serif;
+    --ui: "NHaas", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--paper); color: var(--brand-red); overflow: hidden; }
+  body { font-family: var(--ui); -webkit-font-smoothing: antialiased; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* The page is the Figma frame (1024 × 768 desktop, 393 × 852 phone), scaled to fit, in two layers around the globe canvas */
+  .frame { position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; opacity: 0; transition: opacity .5s ease-out; }
+  .frame.on { opacity: 1; }
+  #back { z-index: 0; } #front { z-index: 2; }
+  .frame > * { position: absolute; }
+  .frame img { display: block; height: auto; user-select: none; -webkit-user-drag: none; }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; z-index: 1; }
+  /* the ground line runs margin to margin on any screen */
+  #line { position: fixed; z-index: 0; pointer-events: none; transform: rotate(180deg); }
+  #line img { display: block; width: 100%; height: 100%; }
+  /* grey stars falling like snow, behind the globe and the notes */
+  #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  #stars img { position: absolute; left: 0; top: 0; display: block; height: auto; will-change: transform; }
+
+  /* notes: each one is a button that plays its version; dashed rules, two columns beside the globe (one on phone) */
+  .col { list-style: none; display: flex; flex-direction: column; align-items: center; pointer-events: auto; }   /* every line centred in its column */
+  .row { all: unset; display: flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer;
+         padding: var(--rowpad, 4px) 0; border-bottom: 1px dashed var(--brand-red); }
+  .row:focus-visible { outline: 2px solid var(--brand-red); outline-offset: 3px; }
+  /* a playlist line: V1, the play button, the title (Neue Haas 65 Medium 14, 4 apart) */
+  .row :is(.v, .t) { font: 500 14px/1.4 var(--ui); text-box: trim-both cap alphabetic; }
+  html.phone .row :is(.v, .t) { font-size: 12px; }
+  .row .v { font-weight: 700; }   /* the version number in 75 Bold, the title in 65 Medium */
+  /* play button: a triangle in a circle; while playing, red with white pause bars */
+  .row .n { flex: none; width: 12px; height: 12px; border: 1px solid var(--brand-red); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; transition: background .15s ease-out, color .15s ease-out; }
+  .row .n::before { content: ""; width: 4.92px; height: 5.68px; margin-left: 1px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .row[aria-pressed="true"] .n::before { width: 4px; height: 4px; margin-left: 0; clip-path: none;
+            background: linear-gradient(90deg, currentColor 0 34%, transparent 34% 66%, currentColor 66%); }
+  @media (hover: hover) { .row:hover .n { background: rgba(237, 32, 36, .15); } }
+  .row[aria-pressed="true"] .n { background: var(--brand-red); color: var(--paper); }
+
+  /* phone: "Drag & Shake Me" is a tilted red tag under the globe; it steps aside while the globe is shaken */
+  #hint-tag { position: absolute; padding: 12.61px; background: var(--brand-red); border: 1.576px solid var(--paper); color: #fff; white-space: nowrap;
+              font: italic 700 15.762px/1.02 var(--serif); text-box: trim-both cap alphabetic; transition: opacity .5s ease-out;
+              animation: tag-nudge 3.2s ease-in-out 1.2s infinite; }
+  /* a small shake every few seconds, so it reads as an instruction (Jordan, Dec 2: more noticeable) */
+  @keyframes tag-nudge { 0%, 78%, 100% { rotate: 0deg; } 82% { rotate: -5deg; } 86% { rotate: 4deg; } 90% { rotate: -3deg; } 94% { rotate: 1.5deg; } }
+  @media (prefers-reduced-motion: reduce) { #hint-tag { animation: none; } }
+  #hint-tag[hidden] { display: none; }
+  html.hint-away #hint-tag { opacity: 0; transition-duration: .2s; }
+  /* desktop: "Drag & Shake Me" as real italic text on a circle 4 px outside the glass (Amélie, Dec 3) */
+  #hint-arc { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; transition: opacity .5s ease-out; }
+  #hint-arc text { font-family: "Junicode", Georgia, serif; font-style: italic; font-weight: 500; fill: var(--brand-red); }
+  html.phone #hint-arc { display: none; }
+  html.hint-away #hint-arc { opacity: 0; transition-duration: .2s; }
+
+  /* corners at true size: ELEVEN logo top left, 2026 on beads top right, © bottom left, BY LAB-A.ME bottom right.
+     Phone: the same corners, all on the 16 margin. No sound toggle: sound is always on, a note plays on tap (Amélie, Dec 3). */
+  #logo { position: fixed; left: var(--m, 24px); top: 24px; z-index: 3; display: block; width: 68.69px; pointer-events: auto; transition: opacity .25s ease; }
+  #logo img { display: block; width: 100%; height: auto; }
+  @media (hover: hover) { #logo:hover { opacity: .6; } }
+  html.phone #logo { top: 22px; }
+  #year { position: fixed; right: var(--m, 24px); top: 20px; z-index: 3; width: 77px; height: 31px; pointer-events: none; }
+  #credits { position: fixed; left: 0; right: 0; bottom: 7px; z-index: 3; height: 10px; font: 700 8px/10px var(--ui); color: var(--brand-red); text-transform: uppercase; pointer-events: none; }
+  #credits > * { position: absolute; top: 0; white-space: nowrap; }
+  #credits .c { left: var(--m, 24px); }
+  #credits a { right: var(--m, 24px); color: inherit; text-decoration: none; pointer-events: auto; }
+  @media (hover: hover) { #credits a:hover { text-decoration: underline; text-underline-offset: 2px; } }
+  html.phone #credits { bottom: 10px; }
+  .bead { position: absolute; width: 19.926px; height: 19.926px; border-radius: 50%; background: #fff; border: .687px solid var(--brand-red);
+          display: flex; align-items: center; justify-content: center; font: 700 12.7px/1 var(--ui); color: var(--brand-red); }
+  html.phone #year { top: 13px; }
+</style>
+</head>
+<body>
+<h1 class="sr" id="h1">Holidays_V11-FINAL-final2</h1>
+<div class="frame" id="back" aria-hidden="true"></div>
+<div id="stars" aria-hidden="true"></div>
+<div id="line" aria-hidden="true"><img src="assets/v2/line.svg" alt=""></div>
+<svg id="hint-arc" aria-hidden="true"><path id="hint-path" fill="none"/><text><textPath href="#hint-path"></textPath></text></svg>
+<canvas id="snow" role="img" aria-label="Snow globe of the Eleven studio in Santa Monica, with snow falling. Drag the globe to shake it."></canvas>
+<section class="frame" id="front" aria-label="Notes">
+  <p class="sr" id="thanks"></p>
+  <div id="hint-tag" hidden aria-hidden="true"></div>
+  <ol class="col" id="col-top"></ol>
+  <ol class="col" id="col-a"></ol>
+  <ol class="col" id="col-b"></ol>
+</section>
+<a id="logo" href="https://elevensound.com" target="_blank" rel="noopener"><img src="assets/v4/eleven-logo.svg" alt="Eleven Sound"></a>
+<div id="year" aria-hidden="true"></div>
+<footer id="credits"><span class="c">© Eleven Sound</span><a href="https://lab-a.me" target="_blank" rel="noopener">By lab-a.me</a></footer>
+
+<script src="note-sounds.js"></script>
+<script>
+/* =====================================================================
+   Eleven · Christmas landing page.
+   Layout = the Figma frame (1024 × 768 desktop, 393 × 852 phone), scaled to fit
+   the screen. The 2026 beads and the credits sit in the screen corners at true size.
+   The globe is the live part (a canvas):
+   - drag to shake; the snow is thrown to the top, falls, and comes to rest
+   - flakes land on traced spots: trees, roofs, plants, ground, the base rim
+   Globe internals run in IMAGE SPACE (720 × 538, the plate's framing).
+   Each note plays its own take of the jingle (note-sounds.js).
+===================================================================== */
+
+/* decor: [file in assets/, centre x, centre y, width, rotation, layer] on the frame */
+const LAYOUT = {
+  desk: { W: 1024, H: 768, margin: 24, globe: [260.54, 134.44, 502.91], line: 489.68, rowpad: 4,
+    colA: [40, 359.3], colB: [779.46, 359.3], split: 6, stretch: 'v4/holidays', stretchH: 192.505,   // stretch: this lettering runs margin to margin
+    notesBottom: 479.3,   // both columns end on the same line, just above the ground line (the left column's foot in the Figma)
+    decor: [
+      ['v4/thanks', 500.07, 152.48, 623.1, 0, 'back'], ['v4/holidays', 512, 623.75, 966.91, 0, 'back'],
+      ['v4/eleven-team', 521.75, 720, 358.05, 0, 'front'],
+    ] },
+  // Phone = frame 7891:1346 (Dec 3): no ground line; the arc over the dome; "Drag & Shake Me" as a tag under the globe
+  // (tag: centre x, centre y, rotation); notes in two columns, V1 to V6 and V7 to V11, side by side under the signature.
+  // The globe is as wide as HOLIDAYS (Amélie, Dec 3); see the phone fit in layout().
+  phone: { W: 393, H: 852, margin: 16, globe: [27.94, 180.18, 349.77], line: null, rowpad: 6,
+    top: 1, split: 6,   // V1 alone in the middle on top, then two balanced columns: V2 to V6 | V7 to V11
+    tag: [202.72, 459.46, -5.45], art: [113.44, 619.62],   // art: frame y of the arc's top and the signature's foot
+    stretch: 'v4/holidays-phone', stretchH: 88.99,
+    decor: [
+      ['v4/thanks', 196.5, 190.71, 364.41, 0, 'front'], ['v4/holidays-phone', 196.5, 553.98, 379.28, 0, 'back'],
+      ['v4/eleven-team-phone', 200.7, 603.19, 194.658, 0, 'front'],
+    ] },
+};
+const BASE_L = 20, BASE_R = 700;   // the globe's base, left and right ends (image px)
+const NOTES_CLEAR = 16;            // desktop: notes stay at least this far from the globe
+// phone, top to bottom: header (to HEAD) | pad | artwork (scaled) | gap | notes (two columns) | pad | credits (FOOT).
+// The artwork scales so the globe is as wide as HOLIDAYS (margin to margin); on a short screen it shrinks to fit and
+// HOLIDAYS shrinks with it, so the two always match. The stack is centred: the two pads are equal.
+const HEAD = 44, FOOT = 28, GAP_MIN = 22, GAP_MAX = 36, PAD_MIN = 10;
+const GLOBE_DRAWN = (BASE_R - BASE_L) / 720;   // share of the globe image the drawing fills (base to base)
+const COL_GAP = 16;                            // phone: space between the two note columns
+const BEAD_TOPS = [8, 10.5, 7.04, 8], BEAD_STEP = 18.93;   // the year on beads, tops as in the Figma
+
+const IMG_W = 720, IMG_H = 538;
+const DOME = { cx: 360, cy: 372, r: 338 };
+const FLOOR_Y = 394;
+/* The scene is treated as 3D. Every flake has a depth z: 0 = at the building,
+   1 = at the front glass. Depth sets its size, where it meets the ground, and
+   what hides it: flakes further back than the trees or the snowman pass behind
+   them (those are redrawn on top as cut-out layers).
+   Landing spots are traced on the drawing (image px, 720 grid): a surface line
+   + how deep a flake can tuck in under it; w = share of the snow; z = its depth.
+   A flake picks a spot when it starts falling and sticks there if it passes it;
+   if it misses, it lands on the ground. */
+const ZONES = [
+  { name: 'floor',  w: .50, depth: 0,  pts: [[30, 390], [690, 390]] },
+  { name: 'treeL',  w: .12, depth: 45, z: [.25, .37], pts: [[72, 200], [90, 165], [120, 125], [160, 115], [200, 124], [232, 128], [256, 175]] },
+  { name: 'treeR',  w: .14, depth: 55, z: [.25, .37], pts: [[402, 214], [430, 125], [470, 100], [520, 80], [560, 95], [600, 130], [632, 190]] },
+  { name: 'roofL',  w: .04, depth: 3,  z: [0, .05],   pts: [[155, 246], [352, 246]] },
+  { name: 'roofR',  w: .015, depth: 3, z: [0, .05],   pts: [[585, 240], [650, 240]] },
+  { name: 'bush1',  w: .03, depth: 6,  z: [.26, .34], pts: [[165, 401], [220, 401]] },
+  { name: 'bush2',  w: .03, depth: 6,  z: [.26, .34], pts: [[295, 404], [375, 404]] },
+  { name: 'agave',  w: .05, depth: 10, z: [.39, .45], pts: [[392, 385], [465, 372]] },
+  { name: 'hat',    w: .015, depth: 2, z: [.40, .44], pts: [[474, 322], [518, 322]] },
+  { name: 'bushR',  w: .05, depth: 10, z: [.26, .34], pts: [[550, 380], [620, 380]] },
+];
+const GROUND_ZONE = ZONES[0], CLIP_BOTTOM = 486;
+/* The ground runs from the building's foot (BACK) to FRONT: the base rim on both
+   sides of the plaque, and down in front of the plaque in the middle. */
+const BACK = 393;
+const FRONT = { pts: [[22, 402], [60, 426], [110, 440], [170, 448], [225, 462], [300, 474], [420, 474], [495, 462], [550, 448], [610, 440], [660, 426], [698, 402]] };
+// cut-out layers and the depth they stand at: [image, x, y, w, h] in image px
+const Z_TREES = .24, Z_SNOWMAN = .38;
+const layerTrees = new Image(), layerSnowman = new Image();
+layerTrees.src = 'assets/globe-layer-trees.webp'; layerSnowman.src = 'assets/globe-layer-snowman.webp';
+const LAYER_TREES = [layerTrees, 69.75, 74.7, 569.7, 345.6], LAYER_SNOWMAN = [layerSnowman, 389.7, 289.35, 133.2, 135];
+const BURST = { armed: false };
+// cursor over the dome (image px): only a light stir
+const STIR = { r: 70, push: 2.2, lift: 40, wake: 500 };
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const canvas = document.getElementById('snow');
+const ctx = canvas.getContext('2d');
+const plate = new Image();
+plate.src = 'assets/globe-final.png';
+
+/* ---------------- snow landing spots ---------------- */
+function floorY(f) {
+  const x = Math.max(24, Math.min(696, f.x)), front = Math.max(surfaceAt(FRONT, x), BACK + 4);
+  const side = x < 226 || x > 494;                       // snow heaps up on the rim beside the plaque
+  if (side) return BACK + (front - BACK) * Math.pow(f.z, .55);
+  // in the middle the plaque stands in the way: far flakes land on the sidewalk behind it,
+  // near ones on the ledge in front of it, so its lettering stays readable
+  if (x > 240 && x < 480) return f.z < .6 ? BACK + 27 * (f.z / .6) : 466 + 11 * ((f.z - .6) / .4);
+  return BACK + (front - BACK) * f.z * .9;
+}
+function surfaceAt(z, x) {
+  const p = z.pts; if (x < p[0][0] || x > p[p.length - 1][0]) return null;
+  for (let i = 1; i < p.length; i++) if (x <= p[i][0]) { const a = p[i - 1], b = p[i], k = (x - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * k; }
+  return null;
+}
+function restY(f) {
+  const y = f.zone === GROUND_ZONE ? null : surfaceAt(f.zone, f.x);
+  return y == null ? floorY(f) : y + f.depth * f.zone.depth;
+}
+function pickZone() { let r = Math.random(); for (const z of ZONES) { if ((r -= z.w) <= 0) return z; } return GROUND_ZONE; }
+// give a flake a landing spot and a depth; aim = start it above that spot so it really lands there
+function assignZone(f, aim) {
+  f.zone = pickZone(); f.depth = Math.random();
+  f.z = f.zone.z ? rnd(f.zone.z[0], f.zone.z[1]) : Math.random();
+  f.scale = .8 + .45 * f.z;                                // nearer = bigger
+  if (!aim) return;
+  const p = f.zone.pts, floor = f.zone === GROUND_ZONE;
+  for (let i = 0; i < 12; i++) {
+    f.x = !floor ? rnd(p[0][0] + 3, p[p.length - 1][0] - 3)
+        : Math.random() < .62 ? (Math.random() < .5 ? rnd(40, 225) : rnd(495, 680)) : rnd(45, 675);
+    f.y = rnd(25, Math.max(30, Math.min(200, (floor ? 390 : surfaceAt(f.zone, f.x)) - 30)));
+    if (insideDome(f.x, f.y)) return;
+  }
+}
+
+/* ---------------- layout ---------------- */
+let vw = 0, vh = 0, dpr = 1, phone = false;
+const G = { x: 0, y: 0, w: 0, h: 0, scale: 1 };   // globe box on screen (at rest)
+const backEl = document.getElementById('back'), frontEl = document.getElementById('front'), lineEl = document.getElementById('line');
+const colTop = document.getElementById('col-top'), colA = document.getElementById('col-a'), colB = document.getElementById('col-b'), hintTag = document.getElementById('hint-tag');
+let built = null, notesH = 0;
+function layout() {
+  vw = innerWidth; vh = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = vw * dpr; canvas.height = vh * dpr;
+  phone = vw < 700 || vw / vh < 0.8;
+  document.documentElement.classList.toggle('phone', phone);
+  const L = LAYOUT[phone ? 'phone' : 'desk'];
+  if (built !== L) {          // the artwork is laid out again only when the frame changes (desktop <-> phone)
+    built = L;
+    document.querySelectorAll('.frame img').forEach(i => i.remove());
+    L.decor.forEach(([file, cx, cy, w, rot, layer]) => {
+      const img = new Image(); img.src = `assets/${file}.svg`; img.alt = ''; img.dataset.file = file;
+      Object.assign(img.style, { left: cx + 'px', top: cy + 'px', width: w + 'px', transform: `translate(-50%, -50%) rotate(${rot}deg)` });
+      (layer === 'back' ? backEl : frontEl).appendChild(img);
+    });
+    frontEl.style.setProperty('--rowpad', L.rowpad + 'px');
+    [...colTop.children, ...colA.children, ...colB.children].forEach((li, i) => (i < (L.top || 0) ? colTop : i < L.split ? colA : colB).appendChild(li));
+  }
+  let s = Math.min(vw / L.W, vh / L.H), ox = (vw - L.W * s) / 2, oy = (vh - L.H * s) / 2;
+  let notesTop = 0, nk = 1;
+  if (L.art) {   // phone: notes keep their size (shrunk only to fit two columns side by side), the artwork gives way
+    const wa = colA.offsetWidth, wb = colB.offsetWidth;
+    nk = Math.min(1, (vw - 2 * L.margin - COL_GAP) / (wa + wb));
+    notesH = (colTop.offsetHeight + Math.max(colA.offsetHeight, colB.offsetHeight)) * nk;
+    const artH = L.art[1] - L.art[0], room = vh - HEAD - FOOT - notesH;
+    const gap = Math.min(GAP_MAX, Math.max(GAP_MIN, vh * 0.035));
+    const sWide = (vw - 2 * L.margin) / (L.globe[2] * GLOBE_DRAWN);   // globe drawing = HOLIDAYS width
+    s = Math.min(sWide, (room - gap - 2 * PAD_MIN) / artH);
+    const pad = (room - gap - artH * s) / 2;     // the whole stack centred between the header and the credits
+    ox = (vw - L.W * s) / 2; oy = HEAD + pad - L.art[0] * s;
+    notesTop = HEAD + pad + artH * s + gap;
+  }
+  G.x = ox + L.globe[0] * s; G.y = oy + L.globe[1] * s; G.w = L.globe[2] * s; G.h = G.w * IMG_H / IMG_W;
+  G.scale = G.w / IMG_W;
+  document.documentElement.style.setProperty('--m', L.margin + 'px');   // the corners' side margin
+  buildStars();
+
+  for (const f of [backEl, frontEl]) Object.assign(f.style, { width: L.W + 'px', height: L.H + 'px', transform: `translate(${ox}px, ${oy}px) scale(${s.toFixed(4)})` });
+  // columns: desktop, each in the free space beside the globe; phone, two columns meeting at the centre, COL_GAP apart
+  const wa = colA.offsetWidth, wb = colB.offsetWidth;
+  let ax, bx, k = 1;
+  if (phone) { ax = (vw / 2 - COL_GAP / 2 - wa * nk - ox) / s; bx = (vw / 2 + COL_GAP / 2 - ox) / s; }
+  else {   // each column sits in the middle of the free space between the screen margin and the globe's base, at least
+           // NOTES_CLEAR from the globe; where that space is narrower than the column, both columns shrink a little to fit
+    const l0 = L.margin, l1 = G.x + BASE_L * G.scale - NOTES_CLEAR, r0 = G.x + BASE_R * G.scale + NOTES_CLEAR, r1 = vw - L.margin;
+    k = Math.min(1, (l1 - l0) / (wa * s), (r1 - r0) / (wb * s));
+    ax = ((l0 + l1) / 2 - ox) / s - wa / 2;
+    bx = ((r0 + r1) / 2 - ox) / s - wb / 2;
+  }
+  if (phone) {
+    // V1 centred on top, then both columns end on the same line (V6 and V11 side by side), true size times nk
+    const foot = notesTop + notesH, t = `scale(${(nk / s).toFixed(4)})`;
+    Object.assign(colTop.style, { left: (vw / 2 - colTop.offsetWidth * nk / 2 - ox) / s + 'px', top: (notesTop - oy) / s + 'px', transform: t, transformOrigin: '0 0' });
+    Object.assign(colA.style, { left: ax + 'px', top: (foot - colA.offsetHeight * nk - oy) / s + 'px', transform: t, transformOrigin: '0 0' });
+    Object.assign(colB.style, { left: bx + 'px', top: (foot - colB.offsetHeight * nk - oy) / s + 'px', transform: t, transformOrigin: '0 0' });
+  } else {   // desktop: bottom aligned, any shrink keeps the foot in place
+    const shrink = k < 1 ? `scale(${k.toFixed(4)})` : '';
+    Object.assign(colA.style, { left: ax + 'px', top: L.notesBottom - colA.offsetHeight + 'px', transform: shrink, transformOrigin: '50% 100%' });
+    Object.assign(colB.style, { left: bx + 'px', top: L.notesBottom - colB.offsetHeight + 'px', transform: shrink, transformOrigin: '50% 100%' });
+  }
+  if (L.stretch) {
+    const h = backEl.querySelector(`[data-file="${L.stretch}"]`);
+    const w = phone ? L.globe[2] * GLOBE_DRAWN : (vw - 2 * L.margin) / s;   // phone: as wide as the globe drawing
+    if (h) Object.assign(h.style, { left: (vw / 2 - ox) / s + 'px', width: w + 'px', height: L.stretchH + 'px' });   // same height, any width
+  }
+  const arc = phone && frontEl.querySelector('[data-file="v4/thanks"]');
+  if (arc) arc.style.transform = `translate(-50%, -50%) scale(${Math.min(1, (vw - 8) / (364.41 * s)).toFixed(4)})`;
+  if (!phone) {   // the circle runs clockwise from START, so the letters stand upright, outward, baseline 4 px off the glass
+    const fs = Math.max(GLASS.size * G.scale, GLASS.minScreen);
+    const r = GLASS.r * G.scale + GLASS.off + fs * GLASS.descent, cx = G.x + GLASS.cx * G.scale, cy = G.y + GLASS.cy * G.scale, a = GLASS.start;
+    const x0 = cx + r * Math.cos(a), y0 = cy + r * Math.sin(a), x1 = cx - r * Math.cos(a), y1 = cy - r * Math.sin(a);
+    document.getElementById('hint-path').setAttribute('d', `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r.toFixed(1)} ${r.toFixed(1)} 0 1 1 ${x1.toFixed(1)} ${y1.toFixed(1)} A${r.toFixed(1)} ${r.toFixed(1)} 0 1 1 ${x0.toFixed(1)} ${y0.toFixed(1)}`);
+    document.querySelector('#hint-arc text').style.fontSize = fs.toFixed(1) + 'px';
+  }
+  hintTag.hidden = !L.tag;
+  // on a short screen (Safari's bars) the frame shrinks; the tag shrinks less, so it stays readable (never under 72% of its size)
+  if (L.tag) Object.assign(hintTag.style, { left: L.tag[0] + 'px', top: L.tag[1] + 'px', transform: `translate(-50%, -50%) rotate(${L.tag[2]}deg) scale(${(Math.max(s, 0.72) / s).toFixed(4)})` });
+  lineEl.style.visibility = L.line == null ? 'hidden' : '';
+  if (L.line != null) Object.assign(lineEl.style, { left: L.margin + 'px', width: vw - 2 * L.margin + 'px', top: oy + (L.line - 2.42) * s + 'px', height: 4.84 * s + 'px' });
+}
+
+/* ---------------- falling grey stars ----------------
+   They fall from the sky, slowly, swaying, forever. A star that leaves the bottom
+   comes back in above the top at a new random spot. [file, width on the 1024 frame] */
+const STAR_FILES = [['star-1', 27.85], ['star-2', 28.34], ['star-3', 27.29], ['star-4', 37.57], ['star-5', 42.6], ['star-6', 19.55], ['star-7', 42.6], ['star-8', 23.36]];
+const starsEl = document.getElementById('stars');
+let stars = [];
+function buildStars() {
+  const n = phone ? 9 : 16, k = Math.min(vw / 1024, vh / 768) * (phone ? 1.54 : 1);
+  if (stars.length === n && stars.k === k) return;
+  starsEl.replaceChildren(); stars = []; stars.k = k;
+  for (let i = 0; i < n; i++) {
+    const [file, w] = STAR_FILES[i % STAR_FILES.length], img = new Image();
+    img.src = `assets/v4/${file}.svg`; img.alt = ''; img.style.width = w * k + 'px';
+    starsEl.appendChild(img);
+    stars.push({ img, w: w * k, x: rnd(0, vw), y: rnd(-40, vh), vy: rnd(14, 34), amp: rnd(8, 24), ph: rnd(0, 6.3), sw: rnd(.4, .9), rot: rnd(-25, 25), vr: rnd(-14, 14) });
+  }
+  stepStars(0, 0);
+}
+function stepStars(dt, t) {
+  for (const f of stars) {
+    f.y += f.vy * dt; f.rot += f.vr * dt;
+    if (f.y - f.w > vh) { f.y = -f.w - rnd(0, 60); f.x = rnd(0, vw); }   // back in above the top, somewhere new
+    const x = f.x + Math.sin(t * f.sw + f.ph) * f.amp;
+    f.img.style.transform = `translate3d(${(x - f.w / 2).toFixed(1)}px, ${(f.y - f.w / 2).toFixed(1)}px, 0) rotate(${f.rot.toFixed(1)}deg)`;
+  }
+}
+
+/* ---------------- content ---------------- */
+async function loadContent() {
+  const c = await fetch('content.json').then(r => r.json());
+  document.getElementById('h1').textContent = c.headline;
+  hint = c.hint || '';
+  hintTag.textContent = hint;
+  document.querySelector('#hint-arc textPath').textContent = hint;
+  for (const d of c.notes) {
+    const li = document.createElement('li');
+    li.innerHTML = '<button class="row" type="button" aria-pressed="false"><span class="v"></span><span class="n" aria-hidden="true"></span><span class="t"></span></button>';
+    const btn = li.firstChild;
+    btn.querySelector('.v').textContent = d.id;
+    btn.querySelector('.t').textContent = d.text;
+    btn.setAttribute('aria-label', `Play ${d.id}: ${d.text}`);
+    btn.addEventListener('click', () => playNote(btn, d.sound));
+    colA.appendChild(li);
+  }
+  const page = c.design2 || {};
+  document.getElementById('thanks').textContent = `${page.thanks || ''} ${page.signature || ''}`.trim();
+  document.getElementById('year').replaceChildren(...[...String(page.year || '')].map((ch, i) => {
+    const b = document.createElement('span'); b.className = 'bead'; b.textContent = ch;
+    Object.assign(b.style, { left: i * BEAD_STEP + 'px', top: BEAD_TOPS[i % 4] + 'px' }); return b;
+  }));
+  built = null; layout();   // the notes' widths are known now
+  for (const el of [backEl, frontEl]) el.classList.add('on');
+}
+
+/* ---------------- note buttons: each plays its version ----------------
+   Click the playing one again to stop it. */
+let playingBtn = null, playTimer = 0;
+function setPlaying(btn) {
+  if (playingBtn) playingBtn.setAttribute('aria-pressed', 'false');
+  playingBtn = btn;
+  if (btn) btn.setAttribute('aria-pressed', 'true');
+}
+async function playNote(btn, sound) {
+  clearTimeout(playTimer);
+  if (playingBtn === btn) { NoteSounds.stop(); setPlaying(null); return; }
+  setPlaying(btn);
+  try {
+    const secs = await NoteSounds.play(sound);
+    if (playingBtn === btn) playTimer = setTimeout(() => setPlaying(null), secs * 1000);
+  } catch (e) { setPlaying(null); }
+}
+
+/* ---------------- flakes: the hand-drawn sprites ----------------
+   flakes.png = 58 red outlines with a white paper fill (rects in flakes.json).
+   On the red of the globe the outline melts away and the paper reads white,
+   on the white parts the red outline shows. */
+const flakeSheet = new Image();
+flakeSheet.src = 'assets/flakes.png';
+let flakeRects = [];
+fetch('assets/flakes.json').then(r => r.json()).then(r => { flakeRects = r; });
+function drawFlake(f) {
+  const r = flakeRects[f.sprite % (flakeRects.length || 1)];
+  if (!r || !flakeSheet.complete) return;
+  const sx = Math.cos(f.flip), k = f.size * f.scale / Math.max(r[2], r[3]);   // flutter: the paper turns edge-on
+  ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(Math.max(Math.abs(sx), .15) * (sx < 0 ? -1 : 1), 1);
+  ctx.drawImage(flakeSheet, r[0], r[1], r[2], r[3], -r[2] * k / 2, -r[3] * k / 2, r[2] * k, r[3] * k);
+  ctx.restore();
+}
+
+/* ---------------- globe: drag to shake ---------------- */
+const globe = { x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, rot: 0, vrot: 0 };
+const drag = { on: false, px: 0, py: 0, gx: 0, gy: 0, tx: 0, ty: 0 };
+function insideDome(x, y) { return (x - DOME.cx) ** 2 + (y - DOME.cy) ** 2 < (DOME.r - 8) ** 2 && y < FLOOR_Y; }
+const globeSnow = [];
+for (let i = 0; i < 300; i++) {
+  let x, y; do { x = rnd(40, 680); y = rnd(30, FLOOR_Y - 4); } while (!insideDome(x, y));
+  globeSnow.push({ x, y, vx: rnd(-20, 20), vy: rnd(-30, 10), sprite: i, size: rnd(12, 17), z: 0, scale: 1,
+    rot: rnd(0, 6.3), spin: rnd(-2.5, 2.5), flip: rnd(0, 6.3), flipSpeed: rnd(1.5, 4.5),
+    drag: rnd(1.6, 2.6), sink: rnd(14, 26), settled: reduce, zone: GROUND_ZONE, depth: 0 });
+  assignZone(globeSnow[i], reduce);
+}
+if (reduce) globeSnow.forEach(f => f.y = restY(f));
+
+function domeCenter() { return { x: G.x + globe.x + DOME.cx * G.scale, y: G.y + globe.y + DOME.cy * G.scale }; }
+function toImage(px, py) {
+  const c0 = domeCenter(), dx = px - c0.x, dy = py - c0.y, c = Math.cos(-globe.rot), s = Math.sin(-globe.rot);
+  return { x: (dx * c - dy * s) / G.scale + DOME.cx, y: (dx * s + dy * c) / G.scale + DOME.cy };
+}
+function onGlobe(px, py) {
+  const p = toImage(px, py);
+  return ((p.x - DOME.cx) ** 2 + (p.y - DOME.cy) ** 2 < DOME.r ** 2 && p.y < 400) || (p.x > 10 && p.x < 710 && p.y >= 380 && p.y < IMG_H - 10);
+}
+
+/* ---------------- input ---------------- */
+let pointer = null, pointerVel = { x: 0, y: 0 }, lastPointer = null;
+canvas.addEventListener('pointerdown', e => {
+  if (!onGlobe(e.clientX, e.clientY)) return;
+  canvas.setPointerCapture(e.pointerId);
+  Object.assign(drag, { on: true, px: e.clientX, py: e.clientY, gx: globe.x, gy: globe.y, tx: globe.x, ty: globe.y });
+  BURST.armed = true;   // the first real shake of this grab sets off the burst
+  hintAway = true;      // "Drag & Shake Me" steps aside while the globe is shaken
+  clearTimeout(hintTimer); document.documentElement.classList.add('hint-away');
+});
+canvas.addEventListener('pointermove', e => {
+  const now = performance.now();
+  if (lastPointer) {
+    const dt = Math.max(1, now - lastPointer.t) / 1000;
+    pointerVel.x = pointerVel.x * .6 + (e.clientX - lastPointer.x) / dt * .4;
+    pointerVel.y = pointerVel.y * .6 + (e.clientY - lastPointer.y) / dt * .4;
+  }
+  lastPointer = { x: e.clientX, y: e.clientY, t: now };
+  pointer = { x: e.clientX, y: e.clientY };
+  if (drag.on) { drag.tx = drag.gx + e.clientX - drag.px; drag.ty = drag.gy + e.clientY - drag.py; }
+  canvas.style.cursor = drag.on ? 'grabbing' : onGlobe(e.clientX, e.clientY) ? 'grab' : 'default';
+});
+const endDrag = () => {
+  // and it comes back once the globe has settled
+  if (drag.on) hintTimer = setTimeout(() => { hintAway = false; document.documentElement.classList.remove('hint-away'); }, 3000);
+  drag.on = false;
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointerleave', () => { pointer = null; });
+
+
+/* ---------------- simulation ---------------- */
+function stepGlobe(dt, t) {
+  const pvx = globe.vx, pvy = globe.vy;
+  if (drag.on) {
+    globe.vx += ((drag.tx - globe.x) * 900 - globe.vx * 55) * dt;
+    globe.vy += ((drag.ty - globe.y) * 900 - globe.vy * 55) * dt;
+  } else {
+    globe.vx += (-globe.x * 160 - globe.vx * 15) * dt;
+    globe.vy += (-globe.y * 160 - globe.vy * 15) * dt;
+  }
+  globe.x += globe.vx * dt; globe.y += globe.vy * dt;
+  globe.ax = (globe.vx - pvx) / dt; globe.ay = (globe.vy - pvy) / dt;
+  const targetRot = Math.max(-.35, Math.min(.35, globe.vx * .00045));
+  globe.vrot += ((targetRot - globe.rot) * 220 - globe.vrot * 18) * dt;
+  globe.rot += globe.vrot * dt;
+
+  const c = Math.cos(-globe.rot), s = Math.sin(-globe.rot);
+  const axL = (globe.ax * c - globe.ay * s) / G.scale, ayL = (globe.ax * s + globe.ay * c) / G.scale;
+  const shake = Math.hypot(axL, ayL);
+
+  // First shake of a grab: like a real snow globe, all the snow is thrown up
+  // into the top of the dome, spread across its width, then swirls back down.
+  if (BURST.armed && shake > 1800 && !reduce) {
+    BURST.armed = false;
+    for (const f of globeSnow) {
+      f.settled = false;
+      f.vx = (f.x - DOME.cx) * rnd(.4, 1.2) + rnd(-260, 260);
+      f.vy = -rnd(700, 1250) * (.6 + .4 * Math.min(1, (f.y - 40) / 340));   // low flakes get the hardest kick
+      f.spin = rnd(-6, 6);
+      assignZone(f, false);
+    }
+  }
+
+  const fade = Math.exp(-dt * 6); pointerVel.x *= fade; pointerVel.y *= fade;   // a still cursor stops pushing
+  let stir = null;
+  if (pointer && !drag.on) {
+    const p = toImage(pointer.x, pointer.y);
+    if ((p.x - DOME.cx) ** 2 + (p.y - DOME.cy) ** 2 < DOME.r ** 2) stir = { x: p.x, y: p.y, vx: pointerVel.x / G.scale, vy: pointerVel.y / G.scale };
+  }
+  for (const f of globeSnow) {
+    if (f.settled) {
+      const near = stir && Math.hypot(f.x - stir.x, f.y - stir.y) < STIR.lift && Math.hypot(stir.vx, stir.vy) > STIR.wake;
+      if (shake > 2600 || near) {
+        f.settled = false; f.vy = rnd(-60, -20); f.vx = rnd(-30, 30); assignZone(f, false);
+      } else continue;   // once it has landed it stays, until the next shake
+    }
+    let fx = -axL * .55, fy = -ayL * .55 + f.sink * f.drag * (.85 + .4 * f.z);   // nearer flakes fall a little faster
+    fx += Math.sin(t * 1.3 + f.flip * 3) * 6;
+    if (stir) { const d = Math.hypot(f.x - stir.x, f.y - stir.y); if (d < STIR.r) { const w = (1 - d / STIR.r) ** 2; fx += stir.vx * w * STIR.push; fy += stir.vy * w * STIR.push; } }
+    f.vx += (fx - f.vx * f.drag) * dt; f.vy += (fy - f.vy * f.drag) * dt;
+    const sp = Math.hypot(f.vx, f.vy); if (sp > 1400) { f.vx *= 1400 / sp; f.vy *= 1400 / sp; }
+    const py = f.y;
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    f.rot += (f.spin + f.vx * .01) * dt;
+    f.flip += f.flipSpeed * dt * (.4 + Math.min(sp, 300) / 160);
+    const dx = f.x - DOME.cx, dy = f.y - DOME.cy, d = Math.hypot(dx, dy), R = DOME.r - 10;
+    if (d > R) { const nx = dx / d, ny = dy / d; f.x = DOME.cx + nx * R; f.y = DOME.cy + ny * R;
+      const vn = f.vx * nx + f.vy * ny; if (vn > 0) { f.vx -= 1.4 * vn * nx; f.vy -= 1.4 * vn * ny; } }
+    // landing: stick on the chosen spot when crossing it slowly; a flake already
+    // below its spot (or blown past it) lands on the ground instead
+    let ry = restY(f);
+    if (py > ry + 3 && f.y > ry + 3 && f.zone !== GROUND_ZONE) { f.zone = GROUND_ZONE; ry = restY(f); }
+    if (f.y > ry) {
+      if (Math.abs(f.vy) < 140 && shake < 400) { f.y = ry; f.settled = true; f.vx = f.vy = 0; f.flip = rnd(-.5, .5); }   // rests facing us, like paper on the ground
+      else if (f.zone === GROUND_ZONE) { f.y = ry; f.vy *= -.3; f.vx *= .6; }
+    }
+  }
+}
+
+/* "Drag & Shake Me" around the dome (desktop; the phone has the tag): an SVG text on a circle (#hint-arc, placed in layout()).
+   GLASS = the outer edge of the glass, fitted on globe-final.png (image px, within 3 px); the text's baseline sits `off`
+   screen px outside it, measured from the bottom of the descenders (g), not the baseline. It fades out while the globe is held and comes back 3 s after (class hint-away). */
+let hint = '', hintAway = false, hintTimer = 0;
+const GLASS = { cx: 358, cy: 329.1, r: 330, off: 4, descent: .3, start: 291 * Math.PI / 180, size: 25.77, minScreen: 14 };   // 18 px on the Figma frame, never under 14 px
+
+/* ---------------- draw ---------------- */
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, vw, vh);
+  ctx.imageSmoothingQuality = 'high';
+  const c0 = domeCenter();
+  ctx.save();
+  ctx.translate(c0.x, c0.y); ctx.rotate(globe.rot); ctx.scale(G.scale, G.scale); ctx.translate(-DOME.cx, -DOME.cy);
+  if (plate.complete) ctx.drawImage(plate, 0, 0, IMG_W, IMG_H);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(DOME.cx, DOME.cy, DOME.r - 4, Math.PI, 0); ctx.lineTo(DOME.cx + DOME.r, CLIP_BOTTOM); ctx.lineTo(DOME.cx - DOME.r, CLIP_BOTTOM); ctx.closePath();
+  ctx.clip();
+  // back to front: far snow, the trees, mid snow, the snowman, near snow
+  for (const f of globeSnow) if (f.z < Z_TREES) drawFlake(f);
+  if (layerTrees.complete) ctx.drawImage(...LAYER_TREES);
+  for (const f of globeSnow) if (f.z >= Z_TREES && f.z < Z_SNOWMAN) drawFlake(f);
+  if (layerSnowman.complete) ctx.drawImage(...LAYER_SNOWMAN);
+  for (const f of globeSnow) if (f.z >= Z_SNOWMAN) drawFlake(f);
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ---------------- loop ---------------- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  const t = now / 1000;
+  stepGlobe(dt / 2, t); stepGlobe(dt / 2, t);
+  if (!reduce) stepStars(dt, t);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize', layout);
+layout();
+requestAnimationFrame(frame);
+loadContent();
+document.fonts.load('italic 500 16px "Junicode"');   // the canvas lettering needs it asked for
+document.fonts.ready.then(layout);   // text widths settle once the fonts are in
+</script>
+</body>
+</html>

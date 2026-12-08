@@ -107,10 +107,16 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // Phone review on the same Wi-Fi (http://<this Mac's IP>:3700): Next blocks dev assets for other hosts otherwise.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.20.*.*"],
-  // Security headers everywhere; until launch every response, redirects included, is also noindex (lib/site.ts).
+  // Security headers everywhere. The site indexes by default; a deployment with
+  // NEXT_PUBLIC_INDEXABLE=false sends noindex on every response, redirects included (lib/site.ts).
   // The page used to be /privacy.
   async redirects() {
     return [{ source: "/privacy", destination: "/legal", permanent: true }];
+  },
+  // The holiday card (public/holiday) is plain static files, so `/holiday` has to be pointed at its
+  // index.html — `public/` is served at exact paths and has no directory index.
+  async rewrites() {
+    return [{ source: "/holiday", destination: "/holiday/index.html" }];
   },
   async headers() {
     const robots = INDEXABLE ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }];

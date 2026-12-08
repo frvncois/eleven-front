@@ -46,7 +46,7 @@ function placeOf(item: Item, place: Place, phone: boolean): React.CSSProperties 
 /**
  * The butterfly easter egg (Contact, Legal), desktop and phone. Click the butterfly: a picture on a brand colour
  * (later a video) opens from it in a circle wipe and covers everything, navs and dock included, with its
- * music: the item's own track, or Party Mode's shared one (Strapi → Party Mode → audio). Only the butterfly stays, in the same spot (flapping fast, it closes the party),
+ * music played once on open: the item's own track, or Party Mode's shared one (Strapi → Party Mode → audio). Only the butterfly stays, in the same spot (flapping fast, it closes the party),
  * plus a way out: on desktop a click anywhere, with the CLOSE cursor tag; on the phone a CLOSE chip bottom right (MENU's spot).
  * Esc closes too.
  * Each time it opens, the next one in order appears.
@@ -75,13 +75,12 @@ export function VideoParty({ on }: { on: boolean }) {
     sound.setMediaMuted(false); // its music is on the media bus
     sound.unlock();
     window.__lenis?.stop();
-    // Its music, looping, on the site's sound bus (so the sound toggle still mutes it).
+    // Its music, once, on the site's sound bus (so the sound toggle still mutes it).
     let audio: HTMLAudioElement | null = null;
     let off: (() => void) | undefined;
     const track = item?.audio ?? PARTY_TRACK;
     if (track) {
       audio = new Audio(track);
-      audio.loop = true;
       off = sound.registerMedia(audio);
       audio.play().catch(() => {});
     }

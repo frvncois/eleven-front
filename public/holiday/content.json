@@ -1,0 +1,66 @@
+{
+  "headline": "Holidays_V11-FINAL-final2",
+  "hint": "Drag & Shake Me",
+  "design2": {
+    "thanks": "Thank you for all the notes",
+    "signature": "Eleven team",
+    "year": "2026"
+  },
+  "notes": [
+    {
+      "id": "V1",
+      "text": "Oh, nice. Can it feel warmer?",
+      "sound": "warm"
+    },
+    {
+      "id": "V2",
+      "text": "Can it feel more premium?",
+      "sound": "premium"
+    },
+    {
+      "id": "V3",
+      "text": "Can we hear the snow?",
+      "sound": "snow"
+    },
+    {
+      "id": "V4",
+      "text": "Can it have more energy?",
+      "sound": "energy"
+    },
+    {
+      "id": "V5",
+      "text": "Okay, a bit less energy.",
+      "sound": "calmer"
+    },
+    {
+      "id": "V6",
+      "text": "Can it feel more Christmas?",
+      "sound": "christmas"
+    },
+    {
+      "id": "V7",
+      "text": "Can it go viral?",
+      "sound": "viral"
+    },
+    {
+      "id": "V8",
+      "text": "Can the sound bigger?",
+      "sound": "bigger"
+    },
+    {
+      "id": "V9",
+      "text": "Can it feel more beachside?",
+      "sound": "beach"
+    },
+    {
+      "id": "V10",
+      "text": "Can we try it in a minor key?",
+      "sound": "minor"
+    },
+    {
+      "id": "V11",
+      "text": "Love it. Can we go back to v1?",
+      "sound": "back"
+    }
+  ]
+}
