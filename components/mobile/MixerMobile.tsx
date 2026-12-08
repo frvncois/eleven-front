@@ -11,7 +11,7 @@ import { PlayerMobile } from "./PlayerMobile";
 import { useDockToggle } from "./dock";
 import { STEPPER, landing } from "@/lib/stepper";
 import { lerpQuad, rectToQuadCss, taperField, type Quad } from "@/lib/perspective";
-import { appScale } from "@/lib/device";
+import { appScale, useStageWidth } from "@/lib/device";
 import ui from "@/data/ui.json";
 
 type View = "carousel" | "grid";
@@ -25,7 +25,7 @@ const STEP = CARD.w + CARD.gap;
 const COPIES = 3;
 /**
  * The desktop Warp on the phone: flat at rest, speed bends the strip into the ELEVEN wordmark's taper, the
- * vanishing point on the side it travels from. The field spans the 390 screen like the desktop's spans 1440; a little
+ * vanishing point on the side it travels from. The field spans the stage like the desktop's spans 1440; a little
  * gentler than the desktop's 1.25 since one card fills most of the screen.
  * depth: taper strength · grow: left-edge height vs a flat card · full: px per frame for the full bend ·
  * bendIn / bendOut: share of the gap closed per frame.
@@ -56,7 +56,7 @@ function Caption({ p }: { p: Project }) {
  * neighbours cut at both edges. Every card carries its caption under it (client and title chips), so it travels
  * with it; the card in the middle pushes in slowly (the desktop's 10 s preview stand-in). The strip is endless,
  * follows the finger and lands on a card (lib/stepper). Tap the middle card = the player, another = to the middle.
- * GRID in the dock = one column, edge to edge, each film's caption under it.
+ * GRID in the dock = one column, edge to edge, each film's caption under it (two columns on the margins on a tablet).
  */
 export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] }) {
   const [view, setView] = useState<View>("carousel");
@@ -86,6 +86,8 @@ export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] 
   // and the strip bends with its speed (WARP).
   const dragged = useRef(false);
   const goTo = useRef<number | null>(null); // a card (index over all copies) to bring to the middle
+  const held = useRef<number | null>(null); // the card in the middle (fractional), kept when the stage resizes
+  const stageW = useStageWidth();
   // A layout effect with one tick before the first paint, so the strip never shows unplaced while the view fades in.
   useLayoutEffect(() => {
     const el = pageRef.current;
@@ -93,8 +95,8 @@ export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] 
     if (!el || !track || view !== "carousel") return;
     const n = spots.length;
     const set = n * STEP;
-    const lead = (390 - CARD.w) / 2; // x of the middle card's left edge
-    let x = lead - set; // first card of the middle copy in the middle
+    const lead = (stageW - CARD.w) / 2; // x of the middle card's left edge
+    let x = lead - (held.current ?? n) * STEP; // first card of the middle copy in the middle (or the one we were on)
     let v = 0; // px per frame while dragging, positive to the right
     let drag: { x: number; y: number; t: number; id: number; moved: number; start: number; axis: "x" | "y" | null } | null = null;
     let raf = 0;
@@ -102,10 +104,10 @@ export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] 
     let push: Animation[] = [];
     const at = () => (lead - x) / STEP; // which card is in the middle, fractional
 
-    // The bend. Fields are in strip coordinates: x on the 390 screen, y from the top of the film (the caption under it
+    // The bend. Fields are in strip coordinates: x on the stage, y from the top of the film (the caption under it
     // rides along, v > 1). Each card maps its own box onto its quad, offset by where it sits flat.
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fieldOpts = { midY: CARD.h / 2, hLeft: CARD.h * WARP.grow, depth: WARP.depth, width: 390 };
+    const fieldOpts = { midY: CARD.h / 2, hLeft: CARD.h * WARP.grow, depth: WARP.depth, width: stageW };
     const fwd = taperField(fieldOpts);
     const back = taperField({ ...fieldOpts, mirror: true });
     const heights = cards.current.map((c) => c?.offsetHeight ?? CARD.h);
@@ -127,7 +129,7 @@ export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] 
       cards.current.forEach((c, k) => {
         if (!c) return;
         const x0 = x + k * STEP;
-        if (x0 > 390 + STEP || x0 < -2 * STEP) return; // off screen, never seen
+        if (x0 > stageW + STEP || x0 < -2 * STEP) return; // off screen, never seen
         const h = heights[k];
         const vb = h / CARD.h;
         const quad = (f: typeof fwd): Quad => [f.at(x0, 0), f.at(x0 + CARD.w, 0), f.at(x0 + CARD.w, vb), f.at(x0, vb)];
@@ -167,6 +169,7 @@ export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] 
         if (goTo.current !== null) goTo.current -= n;
       }
       prevX = x;
+      held.current = at();
       track.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
       bend(speed);
       const best = ((Math.round(at()) % n) + n) % n;
@@ -225,7 +228,7 @@ export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] 
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, [view, spots.length]);
+  }, [view, spots.length, stageW]);
 
   // A new card in the middle: a soft step, like the desktop strip.
   const firstRender = useRef(true);
@@ -292,12 +295,12 @@ export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] 
             </div>
           </motion.section>
         ) : (
-          <motion.section key="grid" aria-label={ui.regions.projects} className="mt-[88px] flex flex-col gap-8" {...LAYER} transition={SWAP}>
+          <motion.section key="grid" aria-label={ui.regions.projects} className="mt-[88px] flex flex-col gap-8 tablet:grid tablet:grid-cols-2 tablet:gap-x-gutter tablet:px-margin" {...LAYER} transition={SWAP}>
             {spots.map((p, i) => (
               <button key={p.slug} type="button" onClick={() => openWithSound(() => setPlaying(i))} className="flex flex-col gap-2 text-left">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.poster ?? ""} alt="" loading="lazy" className="aspect-video w-full object-cover" />
-                <span className="px-margin">
+                <span className="px-margin tablet:px-0">
                   <Caption p={p} />
                 </span>
               </button>

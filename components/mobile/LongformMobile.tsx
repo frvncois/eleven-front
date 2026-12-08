@@ -164,11 +164,11 @@ export function LongformMobile({ films }: { films: Film[] }) {
             // A drag is not a tap.
             onClick={() => !dragged.current && openWithSound(() => setPlaying(i))}
             aria-label={`Play ${f.label}`}
-            className="invisible absolute top-0 left-0 block h-(--vh) w-[390px] origin-top overflow-hidden will-change-transform"
+            className="invisible absolute top-0 left-0 block h-(--vh) w-(--stage-w) origin-top overflow-hidden will-change-transform"
           >
             {/* The film previews itself while it is the one on screen (LongformPreview), the still
                 under it until Vimeo has painted; `position` keeps the 9:16 crop of that still. */}
-            <LongformPreview film={f} active={i === index && playing === null} stage={390} objectPosition={f.position} />
+            <LongformPreview film={f} active={i === index && playing === null} stage="var(--stage-w)" objectPosition={f.position} />
             <div className="absolute inset-0 bg-neutral-1000/25" />
           </button>
         ))}

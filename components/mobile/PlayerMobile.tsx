@@ -22,9 +22,19 @@ type Props = {
 };
 
 const SWIPE = 48;
-// The film band: 16:9 across the 390, a little above the middle so the controls fit under it.
-const FILM_H = 219.375;
-const FILM_TOP = "calc(var(--vh) / 2 - 170px)";
+// The film band: 16:9 across the stage, its middle a little above the screen's so the controls fit under it (on the
+// 390 phone: 219.375 tall, top at the middle − 170). On a wide stage (tablet) the band stops growing where it would
+// crowd the controls, and sits centred.
+const BAND = {
+  "--film-w": "min(var(--stage-w), calc((var(--vh) - 260px) * 16 / 9))",
+  "--film-h": "calc(var(--film-w) * 9 / 16)",
+} as React.CSSProperties;
+const FILM_W = "var(--film-w)";
+const FILM_H = "var(--film-h)";
+const FILM_LEFT = "calc((var(--stage-w) - var(--film-w)) / 2)";
+const FILM_TOP = "calc(var(--vh) / 2 - 170px + (219.375px - var(--film-h)) / 2)";
+/** A phone on its side: the film takes the whole screen. Tablets and narrow windows keep the band and the controls. */
+const isLandscape = () => window.innerWidth > window.innerHeight && window.innerHeight < 500;
 
 /** A 16 × 16 grey square tag with a mini icon (10 × 10 glyph), inside a 32 px tap area. */
 function Tag({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
@@ -78,7 +88,7 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
     if (!open) return;
     sound.duck();
     window.__lenis?.stop();
-    const orient = () => setLandscape(window.innerWidth > window.innerHeight);
+    const orient = () => setLandscape(isLandscape());
     orient();
     window.addEventListener("resize", orient);
     return () => {
@@ -184,22 +194,25 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={PHONE_MOTION.layer}
+          style={BAND}
         >
-          {/* Film strip, one 390 slide per film: posters, the live player on the current one. Portrait
+          {/* Film strip, one band-wide slide per film: posters, the live player on the current one. Portrait
               = a 16:9 band a little above the middle of the screen; landscape = the whole screen,
               covered like object-fit. */}
           <div
-            className="absolute left-0 flex"
+            className="absolute overflow-hidden"
+            style={landscape ? { top: 0, left: 0, width: "var(--stage-w)", height: "var(--vh)" } : { top: FILM_TOP, left: FILM_LEFT, width: FILM_W, height: FILM_H }}
+          >
+          <div
+            className="flex h-full"
             style={{
-              top: landscape ? 0 : FILM_TOP,
-              height: landscape ? "var(--vh)" : FILM_H,
-              width: films.length * 390,
-              transform: `translateX(${-index! * 390}px)`,
+              width: `calc(${films.length} * ${landscape ? "var(--stage-w)" : FILM_W})`,
+              transform: `translateX(calc(${-index!} * ${landscape ? "var(--stage-w)" : FILM_W}))`,
               transition: `transform 800ms ${EASE_SWEEP}`,
             }}
           >
             {films.map((f, i) => (
-              <div key={f.slug} className="relative h-full w-[390px] shrink-0 overflow-hidden bg-neutral-950">
+              <div key={f.slug} className="relative h-full shrink-0 overflow-hidden bg-neutral-950" style={{ width: landscape ? "var(--stage-w)" : FILM_W }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={f.poster ?? ""} alt="" className="absolute inset-0 size-full object-cover opacity-60" />
                 {i === index && (
@@ -212,11 +225,12 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
                     tabIndex={-1}
                     allow="autoplay; fullscreen; picture-in-picture"
                     className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-                    style={landscape ? { width: "max(390px, calc(var(--vh) * 16 / 9))", height: `max(var(--vh), ${FILM_H}px)` } : { width: 390, height: FILM_H }}
+                    style={landscape ? { width: "max(var(--stage-w), calc(var(--vh) * 16 / 9))", height: "max(var(--vh), calc(var(--stage-w) * 9 / 16))" } : { width: FILM_W, height: FILM_H }}
                   />
                 )}
               </div>
             ))}
+          </div>
           </div>
 
           {/* Tap = pause / play, sideways swipe = next / previous film. */}
@@ -235,15 +249,15 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
                 step(dx < 0 ? 1 : -1);
               }
             }}
-            className="absolute left-0 w-[390px]"
-            style={landscape ? { top: 0, height: "var(--vh)" } : { top: FILM_TOP, height: FILM_H }}
+            className="absolute"
+            style={landscape ? { top: 0, left: 0, width: "var(--stage-w)", height: "var(--vh)" } : { top: FILM_TOP, left: FILM_LEFT, width: FILM_W, height: FILM_H }}
           />
 
           {/* Sound is on but the phone kept the film muted: say so, on the film. A touch anywhere fixes it. */}
           {silent && !landscape && (
             <span
               className="chip pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
-              style={{ top: `calc(${FILM_TOP} + ${FILM_H / 2}px)` }}
+              style={{ top: `calc(${FILM_TOP} + ${FILM_H} / 2)` }}
             >
               Tap for sound
             </span>
@@ -300,7 +314,7 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
           )}
 
           {!landscape && (
-            <div className="absolute inset-x-0 flex flex-col gap-4 px-margin" style={{ top: `calc(${FILM_TOP} + ${FILM_H + 16}px)` }}>
+            <div className="absolute flex flex-col gap-4 px-margin" style={{ top: `calc(${FILM_TOP} + ${FILM_H} + 16px)`, left: FILM_LEFT, width: FILM_W }}>
               {/* One quiet line under the film: previous, pause / play, next as 16 × 16 grey tags with
                   mini icons, the scrub, the time in small grey, fullscreen at the end. Each tag has a 32 px tap area. */}
               <div className="flex items-center gap-3">

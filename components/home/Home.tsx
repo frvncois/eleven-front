@@ -20,6 +20,16 @@ import ui from "@/data/ui.json";
 
 const enterHome = () => setGateSeen(true); // stable, so the loader never restarts on a re-render
 
+// A portrait screen (phones, tablets held upright) gets Eleven's 9:16 cut; a landscape phone stage (a tablet on its
+// side, a narrow desktop window) keeps the 16:9 reel, which the 9:16 one would only crop.
+const PORTRAIT = "(orientation: portrait)";
+const subscribePortrait = (cb: () => void) => {
+  const m = window.matchMedia(PORTRAIT);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+const isPortrait = () => window.matchMedia(PORTRAIT).matches;
+
 /**
  * The gate (GateLoader) is a grey panel over the playing
  * reel on both devices: it counts "one" … "ten", one word at a time, then swings up like the Mixers wedge; sound is
@@ -27,6 +37,7 @@ const enterHome = () => setGateSeen(true); // stable, so the loader never restar
  */
 export function Home() {
   const phone = usePhone();
+  const portrait = useSyncExternalStore(subscribePortrait, isPortrait, () => true);
   // Seen earlier in this visit (nav link back home, or a reload): no gate. The floss logo reopens it.
   const gate = !useSyncExternalStore(subscribeGate, () => gateSeen(), () => false);
   // The reel just loops: no pause control on the home, desktop or phone.
@@ -55,8 +66,8 @@ export function Home() {
 
   return (
     <main className="relative h-(--vh) min-h-[700px] overflow-hidden bg-ink phone:min-h-0">
-      {/* Phone: Eleven's own 9:16 cut, so nothing is cropped away. */}
-      {phone ? (
+      {/* Phone held upright: Eleven's own 9:16 cut, so nothing is cropped away. */}
+      {phone && portrait ? (
         <HomeReel key="phone" src={home.reel.phone.src} poster={home.reel.phone.poster} paused={paused} />
       ) : (
         <HomeReel key="desktop" src={home.reel.src} poster={home.reel.poster} paused={paused} />
