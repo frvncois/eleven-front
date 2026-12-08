@@ -14,7 +14,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 
-const STRAPI = (process.env.STRAPI_URL ?? "http://localhost:1337").replace(/\/$/, "");
+/**
+ * The CMS. `STRAPI_URL` overrides it — point it at a local Strapi while working on content types.
+ * The default is the live one, whose content is public and read-only, so every environment builds
+ * with no configuration: a preview, a fresh clone, a new Vercel project, a machine with no .env.
+ * It used to default to localhost, which a build host cannot see, so a missing variable failed the
+ * deploy instead of just building the live content.
+ */
+const STRAPI = (process.env.STRAPI_URL ?? "https://natural-ants-cc1b2d769b.strapiapp.com").replace(/\/$/, "");
 // A blank or whitespace-only value is no token: send nothing rather than an empty Bearer.
 const TOKEN = process.env.STRAPI_API_TOKEN?.trim() || undefined;
 const OUT = path.resolve(import.meta.dirname, "../data");
@@ -134,15 +141,6 @@ const PROJECT_POPULATE = {
 };
 
 async function main() {
-  // A build host has no Strapi of its own, so the localhost default can only be a missing env var.
-  // Say so here rather than letting it fail later as an unexplained "fetch failed".
-  if (!process.env.STRAPI_URL && (process.env.VERCEL || process.env.CI)) {
-    throw new Error(
-      "STRAPI_URL is not set, so there is nothing to pull the content from.\n" +
-        "Set it to the public Strapi URL for every environment that builds the site\n" +
-        "(Vercel → Settings → Environment Variables), then redeploy.",
-    );
-  }
   await mkdir(OUT, { recursive: true });
   const written = [];
   const write = async (name, value) => {
