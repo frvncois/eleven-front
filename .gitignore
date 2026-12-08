@@ -64,3 +64,6 @@ deno.lock
 # Content pulled from Strapi by scripts/pull-content.mjs (npm run content).
 # Edit the content in Strapi, never these files.
 /data/*.json
+
+# Working fix list (scratch, not documentation)
+/FIXES.md

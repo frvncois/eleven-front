@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { sound } from "@/lib/sound";
 import { appScale } from "@/lib/device";
 
-type Card = { slug: string; name: string; bg: string; ink: string; roles: string[] };
+type Card = { slug: string; name: string; bg: string; ink: string; roles: string[]; hoverSound?: string[] | null };
 
 const OPEN_BAND = 110; // how close to the middle of the screen a bar's centre must be to open
 
@@ -12,7 +12,8 @@ const OPEN_BAND = 110; // how close to the middle of the screen a bar's centre m
  * The About team on a phone, the desktop teammate bar with scroll as the hover: eight
  * full-width bars, 80 tall and 8 apart, each name centred in Junicode 20 at rest; the bar crossing the middle of the
  * screen rolls its name up and out and its roles in from below (bold caps 12, 12 apart, one line, 0.3 s ease-out),
- * and rolls back as it leaves. Scrolling plays the team like keys: one step note per bar, only with sound on.
+ * and rolls back as it leaves. Scrolling plays the team like keys: the bar's own takes (About → team
+ * members → hoverSound) or one step note per bar, only with sound on.
  */
 export function TeamBarsMobile({ cards }: { cards: Card[] }) {
   const els = useRef<(HTMLDivElement | null)[]>([]);
@@ -40,12 +41,16 @@ export function TeamBarsMobile({ cards }: { cards: Card[] }) {
       if (best !== cur) {
         cur = best;
         setOpen(best);
-        if (best !== -1) sound.cue("teamStep");
+        if (best !== -1) {
+          const own = cards[best]?.hoverSound;
+          if (own?.length) sound.play(own, cards[best].slug);
+          else sound.cue("teamStep");
+        }
       }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [cards]);
 
   return (
     <div className="flex flex-col gap-2">

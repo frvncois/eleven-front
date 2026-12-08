@@ -62,6 +62,9 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<VimeoPlayer | null>(null);
+  // A command sent while the frame is still loading is dropped by the SDK — a tap on PAUSE in the
+  // first moments left the film stuck on PLAY. Every command waits for this.
+  const readyRef = useRef<Promise<void> | null>(null);
   const [playing, setPlaying] = useState(true);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -89,6 +92,7 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
     if (!film || !frameRef.current) return;
     const p = new VimeoPlayer(frameRef.current);
     playerRef.current = p;
+    readyRef.current = p.ready().catch(() => {});
     setTime(0);
     setDuration(film.duration ?? 0);
     setPlaying(true);
@@ -110,6 +114,7 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
       p.off("pause");
       p.off("ended");
       playerRef.current = null;
+      readyRef.current = null;
     };
   }, [film, index, films.length, onIndex]);
 
@@ -136,8 +141,12 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
   const toggle = () => {
     const p = playerRef.current;
     if (!p) return;
-    // Pause just pauses, Longform too (it does not close the player).
-    (playing ? p.pause() : p.play()).catch(() => {});
+    // Pause just pauses, Longform too (it does not close the player). The player's own `paused`
+    // decides, not our state: autoplay can be refused, and a tap during loading leaves the two apart.
+    (readyRef.current ?? Promise.resolve())
+      .then(() => p.getPaused())
+      .then((paused) => (paused ? p.play() : p.pause()))
+      .catch(() => {});
   };
 
   // Fullscreen: Vimeo's own (native on iPhone), else the film element.
@@ -148,7 +157,9 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
   };
 
   const seek = (seconds: number) => {
-    if (duration) playerRef.current?.setCurrentTime(seconds).catch(() => {});
+    if (!duration) return;
+    const p = playerRef.current;
+    (readyRef.current ?? Promise.resolve()).then(() => p?.setCurrentTime(seconds)).catch(() => {});
   };
 
   const prev = index !== null ? films[(index - 1 + films.length) % films.length] : null;

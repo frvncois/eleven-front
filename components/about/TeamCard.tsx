@@ -2,20 +2,18 @@
 
 import { sound } from "@/lib/sound";
 
-type Props = { name: string; slug: string; bg: string; ink: string; roles: string[] };
+type Props = { name: string; slug: string; bg: string; ink: string; roles: string[]; hoverSound?: string[] | null };
 
 /**
  * Card/Team/<Name>: a full-width brand bar, 80 tall, 8 padding, in the person's
  * colour and ink. At rest the name sits centred in Junicode 40; on hover it rolls up out of the bar and the roles roll
  * in from below, centred, 24 bold caps, 24 apart, no separators (0.3 s ease-out; reduced motion = a plain swap).
- * The person's sound plays. Shared step sounds until Eleven's takes arrive: drop /sounds/<slug>-1.mp3 … -3.mp3 and
- * list them in `takes`.
+ * The person's sound plays: their own takes (About → team members → hoverSound) when the editor
+ * uploaded any, otherwise Eleven's six plucks in order (the `teamStep` cue).
  */
-export function TeamCard({ name, slug, bg, ink, roles }: Props) {
-  const takes: string[] = [];
+export function TeamCard({ name, slug, bg, ink, roles, hoverSound }: Props) {
   const onEnter = () => {
-    // Eleven's plucks until each person has their own takes.
-    if (takes.length) sound.play(takes, slug);
+    if (hoverSound?.length) sound.play(hoverSound, slug);
     else sound.cue("teamStep");
   };
   const roll = "absolute inset-0 flex items-center justify-center transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none";

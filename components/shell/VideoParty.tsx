@@ -15,6 +15,9 @@ import { PARTY_PLACEMENT } from "@/lib/layout";
 type Item = (typeof party.items)[number];
 type Place = (typeof PARTY_PLACEMENT)[number];
 const ITEMS: Item[] = party.items;
+// Party Mode → `audio`: one track for the whole easter egg, played when an item has none of its own.
+// Optional, and content pulled before the field existed has no `audio` at all.
+const PARTY_TRACK = (party as { audio?: string | null }).audio ?? null;
 
 // Where the picture sits on its colour, from the 1440 × 900 frames (lib/layout): a corner or the middle
 // on the 24 margins (16 on the phone), or a share of the height from the top. The shape is the picture's
@@ -42,8 +45,8 @@ function placeOf(item: Item, place: Place, phone: boolean): React.CSSProperties 
 
 /**
  * The butterfly easter egg (Contact, Legal), desktop and phone. Click the butterfly: a picture on a brand colour
- * (later a video) opens from it in a circle wipe and covers everything, navs and dock included, with its own
- * music when Eleven's audio arrives. Only the butterfly stays, in the same spot (flapping fast, it closes the party),
+ * (later a video) opens from it in a circle wipe and covers everything, navs and dock included, with its
+ * music: the item's own track, or Party Mode's shared one (Strapi → Party Mode → audio). Only the butterfly stays, in the same spot (flapping fast, it closes the party),
  * plus a way out: on desktop a click anywhere, with the CLOSE cursor tag; on the phone a CLOSE chip bottom right (MENU's spot).
  * Esc closes too.
  * Each time it opens, the next one in order appears.
@@ -74,8 +77,9 @@ export function VideoParty({ on }: { on: boolean }) {
     // Its music, looping, on the site's sound bus (so the sound toggle still mutes it).
     let audio: HTMLAudioElement | null = null;
     let off: (() => void) | undefined;
-    if (item?.audio) {
-      audio = new Audio(item.audio);
+    const track = item?.audio ?? PARTY_TRACK;
+    if (track) {
+      audio = new Audio(track);
       audio.loop = true;
       off = sound.registerMedia(audio);
       audio.play().catch(() => {});

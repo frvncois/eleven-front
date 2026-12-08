@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Tile } from "@/components/index/IndexView";
 import { PHONE_MOTION } from "@/lib/motion";
-import { sound } from "@/lib/sound";
+import { sound, viewSound } from "@/lib/sound";
 import { openWithSound } from "@/components/mixers/Player";
 import { ViewToggle } from "@/components/shell/ViewToggle";
 import { PlayerMobile } from "./PlayerMobile";
@@ -83,7 +83,7 @@ export function ArchiveMobile({ tiles }: { tiles: Tile[]; field: { w: number; h:
   const [playing, setPlaying] = useState<number | null>(null);
 
   const choose = (v: View) => {
-    sound.cue(v === "list" ? "gather" : "explode");
+    sound.cue(v === "list" ? "gather" : "explode", viewSound(v === "list" ? "list" : "grid"));
     setView(v);
     window.scrollTo(0, 0);
     window.__lenis?.scrollTo(0, { immediate: true, force: true });

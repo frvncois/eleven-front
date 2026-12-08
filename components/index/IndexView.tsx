@@ -5,7 +5,7 @@ import { LayoutGroup, animate, motion, motionValue, type MotionValue } from "fra
 import type { Project } from "@/lib/content";
 import { Chrome } from "@/components/shell/Chrome";
 import { Player, openWithSound } from "@/components/mixers/Player";
-import { sound } from "@/lib/sound";
+import { sound, viewSound } from "@/lib/sound";
 import { BallCanvas } from "./BallCanvas";
 import { preloadArchive } from "@/lib/archive-preload";
 import { span } from "@/lib/grid";
@@ -103,7 +103,7 @@ export function IndexView({ tiles, field }: { tiles: Tile[]; field: { w: number;
   }, [tiles, field.w, field.h]);
 
   const choose = (v: "grid" | "list") => {
-    sound.cue(v === "list" ? "gather" : "explode");
+    sound.cue(v === "list" ? "gather" : "explode", viewSound(v));
     setFromList(v === "grid");
     setView(v);
   };

@@ -111,6 +111,9 @@ async function main() {
     "populate[icon][populate][white][fields][0]": "url",
     "populate[icon][populate][black][fields][0]": "url",
     "populate[teamBar][populate][roles]": "true",
+    // A mixer's own two sounds — hovering it in the nav submenu, and the sweep that lands on its page.
+    "populate[hoverSound][fields][0]": "url",
+    "populate[transitionSound][fields][0]": "url",
   });
 
   await write(
@@ -126,6 +129,9 @@ async function main() {
       order: p.order,
       photo: url(p.photo),
       icon: p.icon ? { name: p.icon.name, white: url(p.icon.white), black: url(p.icon.black) } : null,
+      // Null where the editor left the field empty; lib/sound.ts then plays the bundled kit.
+      hoverSound: takesOf(p.hoverSound),
+      transitionSound: takesOf(p.transitionSound),
     })),
   );
 
@@ -164,9 +170,18 @@ async function main() {
 
   // ---------- index.json (archive) ----------
   // The tile's labels and its order; where it sits on the field is lib/layout's ARCHIVE_TILES, by slug.
+  // `archiveTile.order` is optional: a tile that has one keeps its place, and the rest fall in
+  // newest first (by `createdAt`) after every ordered tile.
+  const ordered = (p) => typeof p.archiveTile.order === "number";
+  const byTile = (a, b) => {
+    if (ordered(a) && ordered(b)) return a.archiveTile.order - b.archiveTile.order;
+    // An ordered tile keeps its place ahead of the unordered ones; two unordered go newest first.
+    if (ordered(a) !== ordered(b)) return ordered(a) ? -1 : 1;
+    return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  };
   const tiles = projects
     .filter((p) => p.archiveTile)
-    .sort((a, b) => a.archiveTile.order - b.archiveTile.order)
+    .sort(byTile)
     .map((p) => ({ slug: p.slug, title: p.archiveTile.label, client: p.archiveTile.clientLabel }));
   if (tiles.length !== projects.length) throw new Error(`${projects.length - tiles.length} project(s) have no archive tile`);
   await write("index.json", { tiles });
@@ -180,6 +195,9 @@ async function main() {
     // The nav's own fields come back anyway; its two sounds are media, so they must be asked for.
     "populate[nav][populate][hoverSound][fields][0]": "url",
     "populate[nav][populate][transitionSound][fields][0]": "url",
+    // The list/grid switch sounds, one per direction. The whole group is optional.
+    "populate[sounds][populate][listToGrid][fields][0]": "url",
+    "populate[sounds][populate][gridToList][fields][0]": "url",
     "populate[footer][populate][legal]": "true",
     "populate[footer][populate][credits]": "true",
     "populate[footer][populate][social]": "true",
@@ -220,6 +238,12 @@ async function main() {
       hoverSound: takesOf(n.hoverSound),
       transitionSound: takesOf(n.transitionSound),
     })),
+    // The list/grid switch on the Mixer and Archive pages, one field per direction. Null where the
+    // editor left it empty — lib/sound.ts then plays the kit's own explode / gather.
+    sounds: {
+      listToGrid: takesOf(site.sounds?.listToGrid),
+      gridToList: takesOf(site.sounds?.gridToList),
+    },
     contact: {
       title: contact.title,
       image: url(contact.image),
@@ -288,6 +312,8 @@ async function main() {
     ...IMAGE_FIELDS("populate[globe][populate][note][populate][photo]"),
     "populate[services][populate][sounds][populate][files][fields][0]": "url",
     "populate[teamMembers][populate][person][fields][0]": "slug",
+    // Each card's own hover sound; it also plays on the Mixers banner.
+    "populate[teamMembers][populate][hoverSound][fields][0]": "url",
     "populate[rooms][populate][photo][fields][0]": "url",
     "populate[rooms][populate][audio][fields][0]": "url",
     "populate[contactCta]": "true",
@@ -307,10 +333,14 @@ async function main() {
     if (!person?.teamBar) throw new Error(`team member ${m.person.slug} has no teamBar`);
     (rows[m.row] ??= []).push({
       slug: person.slug,
+      // The card's header names the person; the roles come off their team bar.
+      name: person.name,
       bg: person.teamBar.bg,
       ink: person.teamBar.ink,
       // The bar's roles are a repeater in Strapi; the cards want plain strings.
       roles: person.teamBar.roles.map((r) => r.label),
+      // Hovering the card, here and on the Mixers banner. Null = the kit's own plucks.
+      hoverSound: takesOf(m.hoverSound),
     });
   }
 
@@ -378,6 +408,8 @@ async function main() {
 
   // ---------- party.json ----------
   const party = await api("party-mode", {
+    // The track the party plays while it is open. Optional.
+    "populate[audio][fields][0]": "url",
     ...IMAGE_FIELDS("populate[items][populate][image]"),
     "populate[items][populate][video][fields][0]": "url",
     "populate[items][populate][audio][fields][0]": "url",
@@ -389,6 +421,8 @@ async function main() {
       const { width, height } = dims(i.image, `party item ${n + 1}`);
       return { image: url(i.image), bg: i.bg, imageWidth: width, imageHeight: height, video: url(i.video), audio: url(i.audio) };
     }),
+    // Starts with the party and stops with it; null where the editor uploaded none.
+    audio: url(party.audio),
     ariaLabel: party.ariaLabel,
     closeCursor: party.closeCursor,
   });

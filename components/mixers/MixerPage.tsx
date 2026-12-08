@@ -6,7 +6,7 @@ import type { Person, Project } from "@/lib/content";
 import { Chrome } from "@/components/shell/Chrome";
 import { VanishStrip } from "@/components/mixers/VanishStrip";
 import { EASE_OUT } from "@/lib/motion";
-import { sound } from "@/lib/sound";
+import { sound, viewSound } from "@/lib/sound";
 import { ProjectCard } from "./ProjectCard";
 import { Player, openWithSound } from "./Player";
 import { ViewToggle } from "@/components/shell/ViewToggle";
@@ -51,7 +51,7 @@ export function MixerPage({ mixer, spots }: { mixer: Person; spots: Project[] })
   const still = useReducedMotion() ?? false;
 
   const choose = (v: MixerView) => {
-    sound.cue(v === "grid" ? "explode" : "gather");
+    sound.cue(v === "grid" ? "explode" : "gather", viewSound(v === "grid" ? "grid" : "list"));
     setView(v);
     if (v === "grid") return setLayout("grid");
     // Back to the carousel from a scrolled grid: glide to the top during the crossfade.

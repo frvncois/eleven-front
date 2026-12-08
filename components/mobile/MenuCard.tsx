@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import site from "@/data/site.json";
 import { mixers } from "@/lib/content";
-import { navSound, sound } from "@/lib/sound";
+import { mixerSound, navSound, sound } from "@/lib/sound";
 import { PHONE_MOTION } from "@/lib/motion";
 import ui from "@/data/ui.json";
 
@@ -114,6 +114,9 @@ export function MenuCard({ open, onClose }: { open: boolean; onClose: () => void
                                   <Link
                                     href={`/mixers/${m.slug}`}
                                     onClick={() => pathname === `/mixers/${m.slug}` && onClose()}
+                                    // The mixer's own hover takes (Mixer → hoverSound); its transitionSound
+                                    // rides the sweep that lands on the page (lib/sound sweepSound).
+                                    onPointerEnter={() => sound.cue("navHover", mixerSound(m.slug).hover)}
                                     className="flex items-center gap-3 px-3 py-1"
                                   >
                                     {/* The icon in grey on the red card: its drawing used as a mask over a grey fill. */}

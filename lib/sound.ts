@@ -9,6 +9,8 @@
 // - registerMedia / duck / unduck: background media on a bus that overlays can fade.
 import { useEffect, useState, startTransition } from "react";
 import site from "@/data/site.json";
+import team from "@/data/team.json";
+import about from "@/data/about.json";
 
 type Kit = { tone: (f?: number, d?: number, v?: number) => void; whoosh: (d?: number, v?: number, a?: number, b?: number) => void }
 type Cue = { files: string[]; volume: number; sequence?: boolean; placeholder: (k: Kit) => void }
@@ -53,6 +55,12 @@ type CmsLogo = { hoverSound?: Takes; clickSound?: Takes }
 const navItems = (site as { nav: CmsNavItem[] }).nav
 // Optional: content pulled before the logo group existed has no `logo` at all.
 const cmsLogo = (site as { logo?: CmsLogo | null }).logo
+// Optional, same reason: the switch sounds and the per-mixer sounds are newer than the first pulls.
+const cmsSounds = (site as { sounds?: { listToGrid?: Takes; gridToList?: Takes } | null }).sounds
+type CmsMixer = { slug: string; hoverSound?: Takes; transitionSound?: Takes }
+const cmsMixers = team as CmsMixer[]
+type CmsTeamCard = { slug: string; hoverSound?: Takes }
+const cmsTeamCards = (about as { team: { rows: CmsTeamCard[][] } }).team.rows.flat()
 
 /**
  * The floss logo's own sounds (Site Settings → logo → `hoverSound` / `clickSound`), null where the
@@ -84,12 +92,48 @@ export function navSound(key: string): Takes {
  * transition sound — both then play the bundled sweep.
  */
 export function sweepSound(path: string): Takes {
+  // A mixer page has its own transition sound, which beats the Mixers nav link's.
+  const mixer = path.startsWith("/mixers/") && mixerSound(path.slice("/mixers/".length)).transition
+  if (mixer) return mixer
   let best: CmsNavItem | undefined
   for (const n of navItems) {
     if (path !== n.match && !path.startsWith(n.match + "/")) continue
     if (!best || n.match.length > best.match.length) best = n
   }
   return best?.transitionSound?.length ? best.transitionSound : null
+}
+
+/**
+ * A mixer's own two sounds (Mixer → `hoverSound` / `transitionSound`), null where the editor gave it
+ * none. Hovering the mixer in the mobile menu's drawer plays the hover takes; the sweep that lands
+ * on /mixers/<slug> plays the transition takes (`sweepSound` below picks them up on its own).
+ */
+export function mixerSound(slug: string): { hover: Takes; transition: Takes } {
+  const m = cmsMixers.find((p) => p.slug === slug)
+  return {
+    hover: m?.hoverSound?.length ? m.hoverSound : null,
+    transition: m?.transitionSound?.length ? m.transitionSound : null,
+  }
+}
+
+/**
+ * A team card's hover takes (About → team members → `hoverSound`), null where the editor gave it
+ * none — the `teamStep` cue then plays Eleven's bundled plucks. Used by the About bars and by the
+ * Mixers banner, so a name sounds the same in both places.
+ */
+export function teamCardSound(slug: string): Takes {
+  const c = cmsTeamCards.find((m) => m.slug === slug)
+  return c?.hoverSound?.length ? c.hoverSound : null
+}
+
+/**
+ * The list/grid switch (Site Settings → sounds), one field per direction, null where the editor
+ * left it empty — the `explode` / `gather` cues then play the bundled kit. `to` is the view being
+ * switched *to*, the same way the call sites pick the cue.
+ */
+export function viewSound(to: "grid" | "list"): Takes {
+  const own = to === "grid" ? cmsSounds?.listToGrid : cmsSounds?.gridToList
+  return own?.length ? own : null
 }
 
 export type RoomPreset = "studio" | "lobby" | "outside"
@@ -385,35 +429,53 @@ function createKit() {
         o.stop(t + dur + 0.02)
       }
 
+      // The synthesized room, the fallback whenever there is no file to play (none uploaded, or the
+      // upload could not be fetched or decoded): a room is never silent.
+      const playPreset = () => {
+        if (preset === "studio") {
+          bed("lowpass", 380, 0.9) // the room's air
+          tone(60, 0.012) // gear hum
+          tone(120, 0.006)
+        } else if (preset === "lobby") {
+          bed("lowpass", 1400, 0.7)
+          const murmur = bed("bandpass", 520, 1.4, 1.6) // voices through a door
+          lfo(murmur.g.gain, 0.35, 0.9)
+          lfo(murmur.f.frequency, 0.13, 180)
+        } else if (preset === "outside") {
+          const wind = bed("bandpass", 600, 1.6, 0.6)
+          lfo(wind.f.frequency, 0.08, 320)
+          lfo(wind.g.gain, 0.05, 0.8)
+          every(() => 1400 + Math.random() * 2600, (t) => {
+            // a bird
+            blip(3200, 4300, 0.09, 0.05, t)
+            blip(3600, 4800, 0.08, 0.04, t + 0.12)
+          })
+        }
+      }
+
       if (src) {
+        // The file arrives a fetch + decode later, so the room can be stopped (closed, or the sound
+        // toggled off) before it is here: without this flag the clip would start into a bus that is
+        // already disconnected and keep looping for the rest of the visit.
         let node: AudioBufferSourceNode | null = null
+        let stopped = false
+        stops.push(() => {
+          stopped = true
+          node?.stop()
+        })
         load(src).then((buf) => {
-          if (!buf || !ctx) return
+          if (stopped || !ctx) return
+          // A file that will not decode (a format the browser refuses, or a cross-origin upload the
+          // fetch could not read) leaves the room on its synthesized bed rather than silent.
+          if (!buf) return playPreset()
           node = ctx.createBufferSource()
           node.buffer = buf
           node.loop = true
           node.connect(bus)
           node.start()
         })
-        stops.push(() => node?.stop())
-      } else if (preset === "studio") {
-        bed("lowpass", 380, 0.9) // the room's air
-        tone(60, 0.012) // gear hum
-        tone(120, 0.006)
-      } else if (preset === "lobby") {
-        bed("lowpass", 1400, 0.7)
-        const murmur = bed("bandpass", 520, 1.4, 1.6) // voices through a door
-        lfo(murmur.g.gain, 0.35, 0.9)
-        lfo(murmur.f.frequency, 0.13, 180)
-      } else if (preset === "outside") {
-        const wind = bed("bandpass", 600, 1.6, 0.6)
-        lfo(wind.f.frequency, 0.08, 320)
-        lfo(wind.g.gain, 0.05, 0.8)
-        every(() => 1400 + Math.random() * 2600, (t) => {
-          // a bird
-          blip(3200, 4300, 0.09, 0.05, t)
-          blip(3600, 4800, 0.08, 0.04, t + 0.12)
-        })
+      } else {
+        playPreset()
       }
 
       return {

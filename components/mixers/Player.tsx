@@ -134,6 +134,10 @@ export function Player({ films, index, onIndex, onClose, longform = false }: Pro
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<VimeoPlayer | null>(null);
+  // The frame is still loading for the first moments the overlay is open. A pause (or a play) sent
+  // before the player is ready is dropped by the SDK, and the film was then stuck: the chip said
+  // PLAY and clicking it did nothing. Every command waits for this.
+  const readyRef = useRef<Promise<void> | null>(null);
   const [playing, setPlaying] = useState(true);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -184,6 +188,7 @@ export function Player({ films, index, onIndex, onClose, longform = false }: Pro
     if (!film || !frameRef.current) return;
     const p = new VimeoPlayer(frameRef.current);
     playerRef.current = p;
+    readyRef.current = p.ready().catch(() => {});
     setTime(0);
     setDuration(film.duration ?? 0);
     setPlaying(true);
@@ -203,6 +208,7 @@ export function Player({ films, index, onIndex, onClose, longform = false }: Pro
       p.off("pause");
       p.off("ended");
       playerRef.current = null;
+      readyRef.current = null;
     };
   }, [film, index, films.length, onIndex]);
 
@@ -210,11 +216,18 @@ export function Player({ films, index, onIndex, onClose, longform = false }: Pro
     const p = playerRef.current;
     if (!p) return;
     // Pause just pauses, Longform too (the player stays open and the film keeps its place).
-    (playing ? p.pause() : p.play()).catch(() => {});
-  }, [playing]);
+    // The player's own `paused` decides, not our state: autoplay can be refused, and a command sent
+    // while the frame was loading leaves the two out of step.
+    (readyRef.current ?? Promise.resolve())
+      .then(() => p.getPaused())
+      .then((paused) => (paused ? p.play() : p.pause()))
+      .catch(() => {});
+  }, []);
 
   const seek = (seconds: number) => {
-    if (duration) playerRef.current?.setCurrentTime(seconds).catch(() => {});
+    if (!duration) return;
+    const p = playerRef.current;
+    (readyRef.current ?? Promise.resolve()).then(() => p?.setCurrentTime(seconds)).catch(() => {});
   };
 
   const credits = film ? creditsOf(film) : [];

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Person, Project } from "@/lib/content";
 import { PHONE_MOTION } from "@/lib/motion";
-import { sound } from "@/lib/sound";
+import { sound, viewSound } from "@/lib/sound";
 import { openWithSound } from "@/components/mixers/Player";
 import { ViewToggle } from "@/components/shell/ViewToggle";
 import { PlayerMobile } from "./PlayerMobile";
@@ -72,7 +72,7 @@ export function MixerMobile({ mixer, spots }: { mixer: Person; spots: Project[] 
   const [first, ...rest] = mixer.name.split(" ");
 
   const choose = (v: View) => {
-    sound.cue(v === "grid" ? "explode" : "gather");
+    sound.cue(v === "grid" ? "explode" : "gather", viewSound(v === "grid" ? "grid" : "list"));
     setView(v);
     window.scrollTo(0, 0);
     window.__lenis?.scrollTo(0, { immediate: true, force: true });
