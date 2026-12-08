@@ -19,7 +19,31 @@ const STRAPI = (process.env.STRAPI_URL ?? "http://localhost:1337").replace(/\/$/
 const TOKEN = process.env.STRAPI_API_TOKEN?.trim() || undefined;
 const OUT = path.resolve(import.meta.dirname, "../data");
 
-async function api(endpoint, params = {}) {
+/**
+ * A field this script populates that the Strapi it is talking to does not have yet. Strapi answers an
+ * unknown populate key with a hard `400 ValidationError` ("Invalid key hoverSound"), so the whole
+ * build used to stop on it — and it is the normal state of things between deploys: the front ships
+ * the new field's populate before the back's schema is live, or a preview builds against an older
+ * Strapi. `api()` drops that one key and asks again, so the pull writes the file without it (every
+ * consumer already treats these as optional) and says so in the log instead of failing the build.
+ *
+ * `people → 400 Invalid key hoverSound` is the back waiting to be deployed, not a bug in the query.
+ */
+const dropKey = (params, key) =>
+  Object.fromEntries(Object.entries(params).filter(([k]) => !k.includes(`[${key}]`)));
+
+/** The invalid populate key a 400 names, or null when the 400 is about something else. */
+const invalidKey = (body) => {
+  try {
+    const { error } = JSON.parse(body);
+    if (error?.name !== "ValidationError" || error?.details?.source !== "query") return null;
+    return error.details.key ?? null;
+  } catch {
+    return null;
+  }
+};
+
+async function api(endpoint, params = {}, dropped = []) {
   const url = new URL(`${STRAPI}/api/${endpoint}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   let res;
@@ -43,6 +67,23 @@ async function api(endpoint, params = {}) {
         `It must be an API token (Strapi → Settings → API Tokens, read-only), not a transfer token.\n` +
         `The content is publicly readable, so unsetting STRAPI_API_TOKEN also fixes this.`,
     );
+  }
+  if (res.status === 400) {
+    const body = await res.text();
+    const key = invalidKey(body);
+    // Only ever drop a key once, and only one this query actually asks for: anything else would
+    // loop, or hide a 400 that is not about a field the schema is missing.
+    if (key && !dropped.includes(key)) {
+      const without = dropKey(params, key);
+      if (Object.keys(without).length < Object.keys(params).length) {
+        console.warn(
+          `  ! ${endpoint}: this Strapi has no \`${key}\` — pulling without it.\n` +
+            `    (deploy eleven-back if the field is meant to be there)`,
+        );
+        return api(endpoint, without, [...dropped, key]);
+      }
+    }
+    throw new Error(`${endpoint} → 400 ${res.statusText}\n${body}`);
   }
   if (!res.ok) throw new Error(`${endpoint} → ${res.status} ${res.statusText}\n${await res.text()}`);
   const { data } = await res.json();
