@@ -47,7 +47,10 @@ export function Home() {
   // The gate always starts silent, even if sound was on earlier in the visit:
   // the visitor turns it on here, deliberately.
   useEffect(() => {
-    if (gate) sound.setMuted(true);
+    if (gate) {
+      sound.setMuted(true);
+      sound.setMediaMuted(true);
+    }
   }, [gate]);
 
   return (
@@ -78,8 +81,8 @@ export function Home() {
             transition={{ duration: 0.2, delay: GATE_EXIT }}
           >
             <NavBar tone="light" />
-            {/* No reel pause chip: the studio clock, then SOUND. */}
-            <NavSub wordmark={false} tone="light" toggles={<PacificClock />} bareToggles />
+            {/* The studio clock, then MUTE / UNMUTE for the reel, then SFX. */}
+            <NavSub wordmark={false} tone="light" toggles={<PacificClock />} bareToggles media />
           </motion.div>
         )}
       </AnimatePresence>

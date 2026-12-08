@@ -3,7 +3,8 @@
 // Eleven · sound kit, one engine on `window.__elevenSound`.
 // One audio engine for the whole visit; survives client-side page changes.
 // - unlock(): audio needs a user gesture. The Gate calls it; any later click also unlocks if sound was on before.
-// - setMuted / toggle: fades the master over 0.4 s, remembered for the session.
+// - setMuted / toggle: the SFX (UI sounds, rooms), fades the master over 0.4 s, remembered for the session.
+// - setMediaMuted / toggleMedia: MUTE / UNMUTE for the reel and other site media, on its own bus, apart from the SFX.
 // - play(urls): one-shot hover sounds. Random take, never the same take twice in a row.
 // - tone(): soft synthesized blip, the fallback when a cue has no file.
 // - registerMedia / duck / unduck: background media on a bus that overlays can fade.
@@ -141,24 +142,30 @@ export type RoomHandle = { setPan: (x: number) => void; setNear: (y: number) => 
 
 type Listener = () => void
 const KEY = "eleven-sound"
+// The reel and the site's other media (easter-egg music, Longform previews) have their own MUTE, apart from the SFX.
+const MEDIA_KEY = "eleven-media"
 const FADE = 0.4
 const isBrowser = () => typeof window !== "undefined"
 
 // sessionStorage, quietly: Firefox throws SecurityError ("The operation is insecure.") on every access when
 // site data is blocked (ETP Strict, cookies off, some private windows), and the reader below runs on every
 // pointerdown / click, so an unguarded read threw once per interaction and aborted the re-unlock with it.
-const readMute = () => {
+const read = (key: string) => {
   try {
-    return isBrowser() ? sessionStorage.getItem(KEY) : null
+    return isBrowser() ? sessionStorage.getItem(key) : null
   } catch {
     return null
   }
 }
-const writeMute = (v: string) => {
+const write = (key: string, v: string) => {
   try {
-    if (isBrowser()) sessionStorage.setItem(KEY, v)
+    if (isBrowser()) sessionStorage.setItem(key, v)
   } catch {}
 }
+const readMute = () => read(KEY)
+const writeMute = (v: string) => write(KEY, v)
+// No media choice yet in this visit: it follows the SFX choice (the gate sets both).
+const readMedia = () => read(MEDIA_KEY) ?? readMute()
 
 // iPhone: Web Audio follows the ring / silent switch (the films don't), so with the switch on silent every UI sound
 // is dropped even with "sound on". Declaring a playback session (Safari 16.4+) and, for older iOS, keeping a silent
@@ -184,6 +191,7 @@ function createKit() {
   let bg: GainNode | null = null
   let unlocked = false
   let muted = readMute() === "muted"
+  let mediaMuted = readMedia() === "muted"
   let ducked = false
   const listeners = new Set<Listener>()
   const buffers = new Map<string, Promise<AudioBuffer | null>>()
@@ -237,6 +245,10 @@ function createKit() {
     get muted() {
       return muted
     },
+    /** The reel / media MUTE, apart from the SFX (`muted`). */
+    get mediaMuted() {
+      return mediaMuted
+    },
     subscribe(l: Listener) {
       listeners.add(l)
       return () => void listeners.delete(l)
@@ -250,8 +262,10 @@ function createKit() {
         master = ctx.createGain()
         master.gain.value = 0
         master.connect(ctx.destination)
+        // Media has its own level, so SFX OFF never silences the reel and MUTE never silences the SFX.
         bg = ctx.createGain()
-        bg.connect(master)
+        bg.gain.value = 0
+        bg.connect(ctx.destination)
         media.forEach((el) => kit.registerMedia(el))
       }
       ctx.resume()
@@ -259,7 +273,8 @@ function createKit() {
       unlocked = true
       writeMute(muted ? "muted" : "on")
       ramp(master, muted ? 0 : 1)
-      fadeMedia(muted || ducked ? 0 : 1)
+      ramp(bg, mediaMuted || ducked ? 0 : 1)
+      fadeMedia(mediaMuted || ducked ? 0 : 1)
       emit()
     },
     setMuted(m: boolean) {
@@ -274,11 +289,28 @@ function createKit() {
       if (!m && ctx && ctx.state !== "running") ctx.resume().catch(() => {})
       if (!m) playbackSession()
       ramp(master, m ? 0 : 1)
-      fadeMedia(m || ducked ? 0 : 1)
       emit()
     },
     toggle() {
       kit.setMuted(unlocked && !muted) // on → mute; off or still locked → sound on (unlocks)
+    },
+    /** MUTE / UNMUTE for the reel and the site's media. Unmuting is a gesture: it unlocks audio if needed. */
+    setMediaMuted(m: boolean) {
+      mediaMuted = m
+      write(MEDIA_KEY, m ? "muted" : "on")
+      if (!unlocked) {
+        if (!m) kit.unlock()
+        else emit()
+        return
+      }
+      if (!m && ctx && ctx.state !== "running") ctx.resume().catch(() => {})
+      if (!m) playbackSession()
+      ramp(bg, m || ducked ? 0 : 1)
+      fadeMedia(m || ducked ? 0 : 1)
+      emit()
+    },
+    toggleMedia() {
+      kit.setMediaMuted(unlocked && !mediaMuted)
     },
     /** Hover sounds. `key` groups the takes (e.g. one person) for the no-repeat rule. Resolves when the sound ends. */
     async play(urls: (string | undefined | null)[], key = "default", volume = 1): Promise<void> {
@@ -537,7 +569,7 @@ function createKit() {
           /* cross-origin: volume fallback */
         }
       }
-      el.muted = (el as HTMLMediaElement & { __elevenRouted?: boolean }).__elevenRouted ? false : !unlocked || muted
+      el.muted = (el as HTMLMediaElement & { __elevenRouted?: boolean }).__elevenRouted ? false : !unlocked || mediaMuted
       return () => void media.delete(el)
     },
     duck(dur = 0.6) {
@@ -547,8 +579,8 @@ function createKit() {
     },
     unduck(dur = 0.6) {
       ducked = false
-      ramp(bg, 1, dur)
-      fadeMedia(muted ? 0 : 1, dur)
+      ramp(bg, mediaMuted ? 0 : 1, dur)
+      fadeMedia(mediaMuted ? 0 : 1, dur)
     },
   }
 
@@ -559,15 +591,15 @@ function createKit() {
     const resume = (e: Event) => {
       // A click on the sound toggle itself decides on its own (otherwise it would unlock, then flip back off).
       if ((e.target as Element | null)?.closest?.("[data-sound-toggle]")) return
-      if (!unlocked && readMute() === "on") return kit.unlock()
-      if (unlocked && !muted && ctx && ctx.state !== "running") {
+      if (!unlocked && (readMute() === "on" || readMedia() === "on")) return kit.unlock()
+      if (unlocked && (!muted || !mediaMuted) && ctx && ctx.state !== "running") {
         ctx.resume().catch(() => {})
         playbackSession()
       }
     }
     for (const type of ["pointerdown", "touchend", "click", "keydown"]) window.addEventListener(type, resume, { capture: true })
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && unlocked && !muted && ctx && ctx.state !== "running") ctx.resume().catch(() => {})
+      if (document.visibilityState === "visible" && unlocked && (!muted || !mediaMuted) && ctx && ctx.state !== "running") ctx.resume().catch(() => {})
     })
   }
   return kit

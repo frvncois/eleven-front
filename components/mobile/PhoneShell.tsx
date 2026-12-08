@@ -8,7 +8,7 @@ import { usePhone } from "@/lib/device";
 import { gateSeen, setGateSeen, subscribeGate } from "@/lib/gate";
 import { logoSound, sound } from "@/lib/sound";
 import { EASE_DISSOLVE, PHONE_MOTION } from "@/lib/motion";
-import { SoundToggle } from "@/components/shell/SoundToggle";
+import { MuteToggle, SoundToggle } from "@/components/shell/SoundToggle";
 import { useDock } from "./dock";
 import { MenuCard } from "./MenuCard";
 import { GATE_EXIT } from "@/components/home/GateLoader";
@@ -97,10 +97,17 @@ export function PhoneShell() {
               </AnimatePresence>
             </div>
 
-            {/* Bottom: SOUND left, MENU / CLOSE right. */}
+            {/* Bottom: SFX left (with MUTE / UNMUTE before it on the home, for the reel), MENU / CLOSE right. */}
             <div className="absolute inset-x-margin bottom-4 flex items-end justify-between">
-              <div className={CHIP}>
-                <SoundToggle />
+              <div className="flex items-end gap-2">
+                {pathname === "/" && (
+                  <div className={CHIP}>
+                    <MuteToggle />
+                  </div>
+                )}
+                <div className={CHIP}>
+                  <SoundToggle />
+                </div>
               </div>
               <button type="button" data-sound="off" aria-expanded={menu} onClick={onMenu} className={`${CHIP} cursor-pointer`}>
                 {menu ? ui.dock.close : ui.dock.menu}

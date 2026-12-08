@@ -6,7 +6,7 @@ import VimeoPlayer from "@vimeo/player";
 import type { Project } from "@/lib/content";
 import { sound } from "@/lib/sound";
 import { EASE_SWEEP, PHONE_MOTION } from "@/lib/motion";
-import { SoundToggle } from "@/components/shell/SoundToggle";
+import { MuteToggle } from "@/components/shell/SoundToggle";
 import { Scrub, captionOf, creditsOf, embedUrl } from "@/components/mixers/Player";
 import site from "@/data/site.json";
 import { useDockCovered } from "./dock";
@@ -55,9 +55,9 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
   const layer = useRef<HTMLDivElement>(null);
   useDialogFocus(open, layer);
   const film = open ? films[index] : null;
-  // The film always has its sound (the site's SOUND chip drives the SFX, not the films); iOS still starts it muted,
-  // so it is turned up on play, or on the first touch where the phone refuses.
-  const muted = false;
+  // The film opens with its sound; MUTE / UNMUTE bottom left controls it (kept from film to film while open).
+  // iOS still starts it muted, so it is turned up on play, or on the first touch where the phone refuses.
+  const [muted, setMuted] = useState(false);
   useDockCovered(open);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -328,7 +328,7 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
             </div>
           )}
 
-          {/* SOUND bottom left and CLOSE bottom right, the same chips in the same spots as the nav's SOUND and MENU
+          {/* MUTE / UNMUTE bottom left and CLOSE bottom right, the same spots as the nav's SFX and MENU
               (sound is always on the left). */}
           {!landscape && (
             <button type="button" onClick={onClose} className={`${CHIP} absolute right-margin bottom-4`}>
@@ -339,7 +339,7 @@ export function PlayerMobile({ films, index, onIndex, onClose, longform = false 
             <div
               className="chip absolute bottom-4 left-margin"
             >
-              <SoundToggle />
+              <MuteToggle muted={muted} onToggle={() => setMuted((m) => !m)} />
             </div>
           )}
         </motion.div>
