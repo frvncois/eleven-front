@@ -50,6 +50,12 @@ cues an editor has not filled in.
 
 ## Deploying (Vercel)
 
+**Deploy `eleven-back` first, then this.** Whenever a field is added, the back goes out before the
+front: the prebuild asks Strapi to populate every field this code reads, and Strapi answers a key it
+does not have with a hard `400 ValidationError` ("Invalid key <field>"). `scripts/pull-content.mjs`
+now drops such a key, warns and carries on rather than failing the build — but the field stays empty
+on the site until the back is live, so the order is still back → front.
+
 Environment: `STRAPI_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_INDEXABLE`.
 
 Rebuild when an editor publishes: in Strapi Cloud add a webhook on

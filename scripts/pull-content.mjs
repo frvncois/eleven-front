@@ -144,8 +144,24 @@ async function main() {
     written.push(name);
   };
 
+  /**
+   * Entries that have no `slug` yet. They cannot be shown at all — every route, the archive
+   * placement (`lib/layout` `ARCHIVE_TILES`), the grid/list morph's `layoutId` and the project →
+   * mixer join are keyed by the slug — and leaving them in breaks more than the page they would be
+   * on: `data/*.json` is what types the app, so one null slug made `slug` `string | null` everywhere
+   * and the Vercel build failed to type check ("Type 'null' cannot be used as an index type").
+   * A half-filled draft in Strapi should not be able to do that, so they are skipped with a warning.
+   */
+  const slugged = (entries, what) => {
+    const ok = entries.filter((e) => e.slug);
+    for (const e of entries) {
+      if (!e.slug) console.warn(`  ! skipped a ${what} with no slug: ${JSON.stringify(e.title ?? e.name ?? e.id)}`);
+    }
+    return ok;
+  };
+
   // ---------- people / team.json ----------
-  const people = await api("people", {
+  const people = slugged(await api("people", {
     "pagination[pageSize]": "100",
     sort: "order:asc",
     "populate[photo][fields][0]": "url",
@@ -155,7 +171,7 @@ async function main() {
     // A mixer's own two sounds — hovering it in the nav submenu, and the sweep that lands on its page.
     "populate[hoverSound][fields][0]": "url",
     "populate[transitionSound][fields][0]": "url",
-  });
+  }), "team member");
 
   await write(
     "team.json",
@@ -177,7 +193,7 @@ async function main() {
   );
 
   // ---------- projects.json ----------
-  const projects = await api("projects", PROJECT_POPULATE);
+  const projects = slugged(await api("projects", PROJECT_POPULATE), "project");
   const toProject = (p) => ({
     agency: p.agency,
     client: p.client,
