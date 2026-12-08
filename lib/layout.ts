@@ -85,6 +85,57 @@ export const ARCHIVE_TILES: Record<string, { x: number; y: number; w: number; h:
 };
 
 /**
+ * Where every archive tile sits, by slug, for a given list of tiles.
+ *
+ * The 66 tiles above are measured off the Figma field and keep their spots. Anything published
+ * since — a project nobody has placed by hand — is laid out automatically in rows under the
+ * designed cluster, in the order `data/index.json` gives (tiles with an `order` first, then newest
+ * by `createdAt`), and the field grows to hold them. So publishing a project always puts it on the
+ * Archive: the designed scatter is untouched, and the new work reads as a row of recent additions
+ * below it rather than landing on top of a measured neighbourhood.
+ */
+export function placeArchive(slugs: string[]): {
+  tiles: Record<string, { x: number; y: number; w: number; h: number }>;
+  field: { w: number; h: number };
+} {
+  const tiles: Record<string, { x: number; y: number; w: number; h: number }> = {};
+  const auto: string[] = [];
+  for (const slug of slugs) {
+    const designed = ARCHIVE_TILES[slug];
+    if (designed) tiles[slug] = designed;
+    else auto.push(slug);
+  }
+  if (!auto.length) return { tiles, field: ARCHIVE_FIELD };
+
+  // The three designed sizes, cycled so a new row has the same S / M / L rhythm as the field.
+  const SIZES = [
+    { w: 332, h: 217 },
+    { w: 564, h: 347 },
+    { w: 448, h: 282 },
+  ];
+  // Inside the designed tiles' own bounds (x 160 … 4815), with their kind of breathing room.
+  const LEFT = 160;
+  const RIGHT = 4815;
+  const GAP_X = 220;
+  const GAP_Y = 260;
+  let x = LEFT;
+  let y = ARCHIVE_FIELD.h + GAP_Y;
+  let rowH = 0;
+  auto.forEach((slug, i) => {
+    const size = SIZES[i % SIZES.length];
+    if (x > LEFT && x + size.w > RIGHT) {
+      x = LEFT;
+      y += rowH + GAP_Y;
+      rowH = 0;
+    }
+    tiles[slug] = { x, y, ...size };
+    x += size.w + GAP_X;
+    rowH = Math.max(rowH, size.h);
+  });
+  return { tiles, field: { w: ARCHIVE_FIELD.w, h: y + rowH + GAP_Y } };
+}
+
+/**
  * The room carousel's card heights, in order, measured at the 622 px card width (RoomCarousel
  * scales them). They are designed crops, not the photos' own proportions.
  */

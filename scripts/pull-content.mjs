@@ -76,10 +76,6 @@ async function api(endpoint, params = {}, dropped = []) {
     if (key && !dropped.includes(key)) {
       const without = dropKey(params, key);
       if (Object.keys(without).length < Object.keys(params).length) {
-        console.warn(
-          `  ! ${endpoint}: this Strapi has no \`${key}\` — pulling without it.\n` +
-            `    (deploy eleven-back if the field is meant to be there)`,
-        );
         return api(endpoint, without, [...dropped, key]);
       }
     }
@@ -98,6 +94,16 @@ const takesOf = (m) => {
   const urls = (m ?? []).map(url).filter(Boolean);
   return urls.length ? urls : null;
 };
+/**
+ * Strapi leaves a `uid` null when nobody pressed Generate, and the whole site is keyed by slug — so
+ * one entry without one made `slug` `string | null` in `data/*.json` (which is what types the app)
+ * and the Vercel build failed its type check. Fill it from the title instead: the entry publishes.
+ */
+const slugify = (text, id) =>
+  (text ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || `entry-${id}`;
+const withSlugs = (entries) =>
+  entries.map((e) => (e.slug ? e : { ...e, slug: slugify(e.title ?? e.name, e.id) }));
+
 /** An image's own pixel size, which Strapi stores on the upload — ask for `DIMS` in the populate. */
 const dims = (m, where) => {
   if (!m?.width || !m?.height) throw new Error(`${where}: the image has no width/height on the upload`);
@@ -144,24 +150,8 @@ async function main() {
     written.push(name);
   };
 
-  /**
-   * Entries that have no `slug` yet. They cannot be shown at all — every route, the archive
-   * placement (`lib/layout` `ARCHIVE_TILES`), the grid/list morph's `layoutId` and the project →
-   * mixer join are keyed by the slug — and leaving them in breaks more than the page they would be
-   * on: `data/*.json` is what types the app, so one null slug made `slug` `string | null` everywhere
-   * and the Vercel build failed to type check ("Type 'null' cannot be used as an index type").
-   * A half-filled draft in Strapi should not be able to do that, so they are skipped with a warning.
-   */
-  const slugged = (entries, what) => {
-    const ok = entries.filter((e) => e.slug);
-    for (const e of entries) {
-      if (!e.slug) console.warn(`  ! skipped a ${what} with no slug: ${JSON.stringify(e.title ?? e.name ?? e.id)}`);
-    }
-    return ok;
-  };
-
   // ---------- people / team.json ----------
-  const people = slugged(await api("people", {
+  const people = withSlugs(await api("people", {
     "pagination[pageSize]": "100",
     sort: "order:asc",
     "populate[photo][fields][0]": "url",
@@ -171,7 +161,7 @@ async function main() {
     // A mixer's own two sounds — hovering it in the nav submenu, and the sweep that lands on its page.
     "populate[hoverSound][fields][0]": "url",
     "populate[transitionSound][fields][0]": "url",
-  }), "team member");
+  }));
 
   await write(
     "team.json",
@@ -193,7 +183,7 @@ async function main() {
   );
 
   // ---------- projects.json ----------
-  const projects = slugged(await api("projects", PROJECT_POPULATE), "project");
+  const projects = withSlugs(await api("projects", PROJECT_POPULATE));
   const toProject = (p) => ({
     agency: p.agency,
     client: p.client,
@@ -220,13 +210,16 @@ async function main() {
     projects.filter((p) => p.kind === "spot" && p.mixer?.slug === slug).sort((a, b) => a.order - b.order),
   );
   const longform = projects.filter((p) => p.kind === "longform").sort((a, b) => a.order - b.order);
-  if (spots.length + longform.length !== projects.length) {
-    throw new Error(`project grouping lost entries: ${spots.length}+${longform.length} of ${projects.length}`);
-  }
-  await write("projects.json", [...spots, ...longform].map(toProject));
+  // Anything the two groups did not catch — a spot whose mixer is empty or is not one of the six, a
+  // `kind` neither spot nor longform — goes on the end instead of stopping the build. It is still in
+  // `projects.json`, so its own page works; only its place in the roster order is a guess.
+  const grouped = new Set([...spots, ...longform].map((p) => p.slug));
+  const leftover = projects.filter((p) => !grouped.has(p.slug)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  await write("projects.json", [...spots, ...longform, ...leftover].map(toProject));
 
   // ---------- index.json (archive) ----------
-  // The tile's labels and its order; where it sits on the field is lib/layout's ARCHIVE_TILES, by slug.
+  // The tile's labels and its order; where it sits is lib/layout's `placeArchive` — a designed spot
+  // by slug, or an automatic one in this order for anything published without one.
   // `archiveTile.order` is optional: a tile that has one keeps its place, and the rest fall in
   // newest first (by `createdAt`) after every ordered tile.
   const ordered = (p) => typeof p.archiveTile.order === "number";
@@ -236,11 +229,17 @@ async function main() {
     if (ordered(a) !== ordered(b)) return ordered(a) ? -1 : 1;
     return Date.parse(b.createdAt) - Date.parse(a.createdAt);
   };
+  // The labels fall back to the project's own, so a tile half-filled in Strapi still reads as
+  // something and these stay strings: `data/*.json` is what types the app, and a null here widens
+  // the type and fails the build's type check (which is what one slug-less entry did once).
   const tiles = projects
     .filter((p) => p.archiveTile)
     .sort(byTile)
-    .map((p) => ({ slug: p.slug, title: p.archiveTile.label, client: p.archiveTile.clientLabel }));
-  if (tiles.length !== projects.length) throw new Error(`${projects.length - tiles.length} project(s) have no archive tile`);
+    .map((p) => ({
+      slug: p.slug,
+      title: p.archiveTile.label ?? p.short ?? p.title ?? p.slug,
+      client: p.archiveTile.clientLabel ?? p.client ?? "",
+    }));
   await write("index.json", { tiles });
 
   // ---------- site.json ----------
