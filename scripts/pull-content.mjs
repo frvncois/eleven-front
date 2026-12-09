@@ -380,19 +380,47 @@ async function main() {
       ...(n.photo && { photo: { src: url(n.photo), alt: n.photoAlt, ...dims(n.photo, `note ${n.n} photo`) } }),
     };
 
-  // Rebuild the team bars as rows of cards, the shape the About page and AboutMobile map over.
+  /**
+   * Rebuild the team bars as rows of cards, the shape the About page and AboutMobile map over.
+   *
+   * Matched on `documentId`, never on slug: Strapi leaves a `uid` null until somebody presses
+   * Generate, and `withSlugs` only fills that in on the `people` array — the copy of the person
+   * nested under `teamMembers` keeps the null. Matching by slug therefore missed any person whose
+   * slug had not been generated (`team member null has no teamBar`), so adding somebody in the admin
+   * panel broke the Vercel build. `documentId` is on every entry, always, and unlike the numeric
+   * `id` it is the same string for a document's draft and published rows.
+   *
+   * Nothing here throws. An editor saving a half-filled row — no person picked yet, or a Team Bar
+   * component left empty — is a normal mid-edit state in the CMS, and it must not fail a deploy: the
+   * row is skipped or defaulted, and the reason is logged.
+   */
   const rows = [];
   for (const m of about.teamMembers) {
-    const person = people.find((p) => p.slug === m.person.slug);
-    if (!person?.teamBar) throw new Error(`team member ${m.person.slug} has no teamBar`);
+    const person =
+      people.find((p) => m.person?.documentId && p.documentId === m.person.documentId) ??
+      people.find((p) => m.person?.id != null && p.id === m.person.id) ??
+      people.find((p) => m.person?.slug && p.slug === m.person.slug);
+    if (!person) {
+      console.warn(
+        `about: skipping a team member card in row ${m.row} — ` +
+          (m.person
+            ? `no person matches documentId ${m.person.documentId} (slug ${JSON.stringify(m.person.slug)})`
+            : "no person is picked on it in Strapi"),
+      );
+      continue;
+    }
+    // A missing Team Bar is an empty component, not a broken entry: use the page's own ink on bg and
+    // the person's single role, so the card renders and the editor can see what still needs colours.
+    const bar = person.teamBar;
+    if (!bar) console.warn(`about: ${person.slug} has no teamBar — falling back to ink on bg`);
     (rows[m.row] ??= []).push({
       slug: person.slug,
       // The card's header names the person; the roles come off their team bar.
       name: person.name,
-      bg: person.teamBar.bg,
-      ink: person.teamBar.ink,
+      bg: bar?.bg ?? "bg",
+      ink: bar?.ink ?? "ink",
       // The bar's roles are a repeater in Strapi; the cards want plain strings.
-      roles: person.teamBar.roles.map((r) => r.label),
+      roles: bar?.roles?.map((r) => r.label) ?? (person.role ? [person.role] : []),
       // Hovering the card, here and on the Mixers banner. Null = the kit's own plucks.
       hoverSound: takesOf(m.hoverSound),
     });
