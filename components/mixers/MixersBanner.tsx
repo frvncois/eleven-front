@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionTemplate, useMotionValue, useReducedMotion } from "framer-motion";
 import { mixers } from "@/lib/content";
 import ui from "@/data/ui.json";
-import { sound, teamCardSound } from "@/lib/sound";
+import { mixerSound, sound, teamCardSound } from "@/lib/sound";
 import { usePathname } from "next/navigation";
 import { EASE_DISSOLVE, SWING, THEME_INK, wedgeColor } from "@/lib/motion";
 import { useDialogFocus } from "@/lib/dialog-focus";
@@ -142,8 +142,12 @@ export function MixersBanner({ open, onClose }: { open: boolean; onClose: () => 
               onClick={onClose}
               onPointerEnter={() => {
                 setHover(m.slug);
-                // That mixer's own hover takes (About → team members → hoverSound).
-                sound.cue("navHover", teamCardSound(m.slug));
+                // The mixer's own takes (Mixer → hoverSound) first, then the About card's
+                // (About → team members → hoverSound), then the bundled kit. Same order as the
+                // phone's drawer (components/mobile/MenuCard), so this roster sounds the same on
+                // both: it used to read only the About field here, and a sound set on the Mixer
+                // itself — the obvious place to put it — played on the phone and nowhere else.
+                sound.cue("navHover", mixerSound(m.slug).hover ?? teamCardSound(m.slug));
               }}
               onPointerLeave={() => setHover((h) => (h === m.slug ? null : h))}
               className="t-h2 pointer-events-auto absolute whitespace-nowrap [text-box:trim-both_cap_alphabetic]"

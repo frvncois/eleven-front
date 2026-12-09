@@ -106,8 +106,9 @@ export function sweepSound(path: string): Takes {
 
 /**
  * A mixer's own two sounds (Mixer → `hoverSound` / `transitionSound`), null where the editor gave it
- * none. Hovering the mixer in the mobile menu's drawer plays the hover takes; the sweep that lands
- * on /mixers/<slug> plays the transition takes (`sweepSound` below picks them up on its own).
+ * none. Hovering the mixer in either roster — the desktop wedge (MixersBanner) and the phone menu's
+ * drawer (MenuCard) — plays the hover takes, each falling back to `teamCardSound`; the sweep that
+ * lands on /mixers/<slug> plays the transition takes (`sweepSound` below picks them up on its own).
  */
 export function mixerSound(slug: string): { hover: Takes; transition: Takes } {
   const m = cmsMixers.find((p) => p.slug === slug)
