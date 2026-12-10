@@ -61,7 +61,7 @@ const cmsSounds = (site as { sounds?: { listToGrid?: Takes; gridToList?: Takes }
 type CmsMixer = { slug: string; hoverSound?: Takes; transitionSound?: Takes }
 const cmsMixers = team as CmsMixer[]
 type CmsTeamCard = { slug: string; hoverSound?: Takes }
-const cmsTeamCards = (about as { team: { rows: CmsTeamCard[][] } }).team.rows.flat()
+const cmsTeamCards = (about as { team: { cards: CmsTeamCard[] } }).team.cards
 
 /**
  * The floss logo's own sounds (Site Settings → logo → `hoverSound` / `clickSound`), null where the

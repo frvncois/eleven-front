@@ -33,7 +33,7 @@ const block = (k: number) => {
  */
 export function AboutMobile() {
   const { story, services } = about;
-  const cards = about.team.rows.flat().map((c) => ({ ...c, name: nameOf(c.slug) }));
+  const cards = about.team.cards.map((c) => ({ ...c, name: nameOf(c.slug) }));
   return (
     <main className="bg-bg">
       <div className="relative">

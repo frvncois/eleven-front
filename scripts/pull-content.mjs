@@ -381,7 +381,10 @@ async function main() {
     };
 
   /**
-   * Rebuild the team bars as rows of cards, the shape the About page and AboutMobile map over.
+   * Rebuild the team bars as one flat list of cards, in the order the repeatable list is arranged in
+   * Strapi — which is the order the About page and AboutMobile render them in. There is no row
+   * grouping: the design shipped as full-width bars, one person each, and both consumers used to
+   * flatten the rows away immediately. The component's `row` field went with it.
    *
    * Matched on `documentId`, never on slug: Strapi leaves a `uid` null until somebody presses
    * Generate, and `withSlugs` only fills that in on the `people` array — the copy of the person
@@ -394,7 +397,7 @@ async function main() {
    * component left empty — is a normal mid-edit state in the CMS, and it must not fail a deploy: the
    * row is skipped or defaulted, and the reason is logged.
    */
-  const rows = [];
+  const cards = [];
   for (const m of about.teamMembers) {
     const person =
       people.find((p) => m.person?.documentId && p.documentId === m.person.documentId) ??
@@ -402,7 +405,7 @@ async function main() {
       people.find((p) => m.person?.slug && p.slug === m.person.slug);
     if (!person) {
       console.warn(
-        `about: skipping a team member card in row ${m.row} — ` +
+        "about: skipping a team member card — " +
           (m.person
             ? `no person matches documentId ${m.person.documentId} (slug ${JSON.stringify(m.person.slug)})`
             : "no person is picked on it in Strapi"),
@@ -413,7 +416,7 @@ async function main() {
     // the person's single role, so the card renders and the editor can see what still needs colours.
     const bar = person.teamBar;
     if (!bar) console.warn(`about: ${person.slug} has no teamBar — falling back to ink on bg`);
-    (rows[m.row] ??= []).push({
+    cards.push({
       slug: person.slug,
       // The card's header names the person; the roles come off their team bar.
       name: person.name,
@@ -446,7 +449,7 @@ async function main() {
         about.services.flatMap((s) => s.sounds.map((snd) => [snd.word, snd.files.map(url)])),
       ),
     },
-    team: { label: about.teamLabel, rows: rows.filter(Boolean) },
+    team: { label: about.teamLabel, cards },
     roomCarousel: {
       // Card heights are the designed crops in lib/layout's ROOM_HEIGHTS, in this order.
       items: about.rooms.map((r) => ({

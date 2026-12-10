@@ -112,7 +112,7 @@ function AboutDesktop() {
           ))}
         </h2>
         <div className="flex flex-col gap-2">
-          {about.team.rows.flat().map((c) => (
+          {about.team.cards.map((c) => (
             <TeamCard key={c.slug} {...c} name={nameOf(c.slug)} />
           ))}
         </div>
